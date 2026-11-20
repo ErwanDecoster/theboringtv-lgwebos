@@ -455,7 +455,7 @@ function wakeLaunch () {
 // Memory. The TV has 2 GB and LG keeps what it likes loaded: it preloads some apps after every close and runs helpers nobody here uses, so TV Home gets
 // closed in the background and the idle screen's pictures fight for what is left. These switches live in memory only, so they are applied again at
 // every start, 2 minutes later (LG loads some apps late) and after every power-on.
-var TRIM_PRELOAD = ['amazon'];                           // apps LG must not preload (they still open normally, the first launch is a little slower)
+var TRIM_PRELOAD = ['amazon', 'netflix', 'com.webos.app.livetv', 'com.webos.app.livemenu'];   // apps LG must not preload (they still open normally, the first launch is a little slower)
 var TRIM_BINARIES = ['/usr/sbin/iconnectivity'];         // LG phone pairing / ThinQ helper: an empty file is mounted over it so it cannot start again
 function trimMemory () {
 	var fg = '';
