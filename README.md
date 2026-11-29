@@ -471,9 +471,9 @@ A webhook id is a secret: do not paste it anywhere public. To set one on the TV 
 
 ## Home Assistant: the profile follows who is home
 At every power-on TV Home asks Home Assistant which of your people are home. Exactly one: their profile opens (the "Who's watching?" question is not asked). Several people, nobody, a person Home Assistant does not know, or no answer within 8 s: the profile stays as it was.
-It reads the `person.*` entities over Home Assistant's WebSocket, the way the washing machine pill does, so it needs the same `HA_URL` and `HA_TOKEN` in `keys.js` (git-ignored) plus the people to follow, each with the name of a TV Home profile (case does not matter):
+It reads the entities you name (`person.*`, or a switch of yours such as an `input_boolean`: `on` means at home) over Home Assistant's WebSocket, the way the washing machine pill does, so it needs the same `HA_URL` and `HA_TOKEN` in `keys.js` (git-ignored) plus the people to follow, each with the name of a TV Home profile (case does not matter):
 ```js
-, HA_PERSONS: {'person.alex': 'Alex', 'person.sam': 'Sam'}
+, HA_PERSONS: {'person.alex': 'Alex', 'input_boolean.sam_at_home': 'Sam'}
 ```
 The helper opens TV Home at power-on with `{wake: true}` as launch parameters, also when it is already in front; TV Home answers it at a cold start and on relaunch. Nothing happens at other launches (the Home key, an app returning), so a profile chosen by hand stays until the next power-on. Without `HA_PERSONS`, or with a single profile, nothing is asked.
 

@@ -17,8 +17,9 @@
   save();
   var cur = byId(localStorage.profile) || list[0];
 
-  // Who is home. At power-on the helper opens TV Home with {wake: true, at}; with HA_URL, HA_TOKEN and HA_PERSONS ({'person.x': 'profile name'}) in keys.js, TV Home then asks
-  // Home Assistant (its WebSocket, like the washing machine pill) which of those people are home. Exactly one: their profile. Several, nobody, a person Home Assistant does not
+  // Who is home. At power-on the helper opens TV Home with {wake: true, at}; with HA_URL, HA_TOKEN and HA_PERSONS ({'entity id': 'profile name'}) in keys.js, TV Home then asks
+  // Home Assistant (its WebSocket, like the washing machine pill) which of those entities say "home". A person entity, or any switch of your own (input_boolean, binary_sensor:
+  // on = there), as person entities from the phone are not always right. Exactly one: their profile. Several, nobody, a person Home Assistant does not
   // know, or no answer within 8 s: the profile stays as it is. The parameters come at a cold start (here) and on relaunch (below); one older than 30 s is a stale one.
   function wakeParams() {
     var raw; try { raw = window.PalmSystem && window.PalmSystem.launchParams; } catch (e) { return false; }
@@ -46,7 +47,7 @@
       else if (d.type === 'auth_ok') ws.send(JSON.stringify({id: 1, type: 'subscribe_entities', entity_ids: ids}));
       else if (d.type === 'auth_invalid') finish(null);
       else if (d.type === 'event' && d.id === 1 && d.event && d.event.a) {
-        var home = ids.filter(function (id) { return d.event.a[id] && d.event.a[id].s === 'home'; });
+        var home = ids.filter(function (id) { return d.event.a[id] && (d.event.a[id].s === 'home' || d.event.a[id].s === 'on'); });
         finish(ids.every(function (id) { return d.event.a[id]; }) && home.length === 1 ? persons[home[0]] : null);
       }
     };
