@@ -329,6 +329,12 @@
   // ---------- for the other files ----------
   TV.episodes = {
     cards: cards, upToDate: upToDate, section: section, nextLabel: nextLabel, ask: ask,
+    // every aired episode seen (what "Seen" means for a series), or null while the series is not known yet. TV.seen.has says more: Trakt counts a
+    // series as watched from its first episode, which keeps it out of the suggestions but must not tick "Seen" on its page.
+    complete: function (it) {
+      var id = String(it.tmdb.id), sh = known(id); if (!sh) return null;
+      var p = progress(id, sh); return p.total > 0 && !p.next && p.seen >= p.total;
+    },
     // Trakt's episodes ([{number, episodes: [{number, last_watched_at}]}]), added quietly; at: when the show was last watched there
     importTrakt: function (id, seasons, at) {
       var list = [];

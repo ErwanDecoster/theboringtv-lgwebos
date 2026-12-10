@@ -192,8 +192,8 @@
       var wl = btn(inList(it) ? '✓ In watchlist' : '＋ Watchlist', function () { wl.textContent = toggle(it) ? '✓ In watchlist' : '＋ Watchlist'; });
       btns.appendChild(wl);
       // seen / not interested: both keep the title out of the suggestions (and Trakt, if connected, is told about what you saw)
-      var sn = btn(TV.seen.has(it) ? '✓ Seen' : '○ Mark as seen', function () {
-        var on = !TV.seen.has(it); TV.seen.mark(it, on);
+      var sn = btn(seenNow(it) ? '✓ Seen' : '○ Mark as seen', function () {
+        var on = !seenNow(it); TV.seen.mark(it, on);
         TV.toast(on ? 'Marked as seen' : 'Removed from seen');
         // "not interested" only makes sense for a title you have not seen: draw the buttons again
         render(it, known(it));
@@ -226,6 +226,8 @@
   // ---------- a series' episodes (features/episodes.js) ----------
   // The section is made once per page and put back after each redraw, so the chosen season stays. When its content changes the navigation is read again:
   // 'strip' (episodes drawn: focus stays where it is, and going down lands on the episode waiting), 'down' (a season chosen with OK: focus goes to its episodes).
+  // "Seen" on a series: all its aired episodes seen (episodes.js), not just started, as Trakt counts it
+  function seenNow(it) { var c = it.tmdb.type === 'tv' && TV.episodes ? TV.episodes.complete(it) : null; return c === null ? TV.seen.has(it) : c; }
   function watchLabel(it, name) { var n = it.tmdb.type === 'tv' && TV.episodes ? TV.episodes.nextLabel(it) : ''; return '▶ Watch ' + (n ? n + ' on ' : 'on ') + name; }
   function episodesOf(it) {
     if (it.tmdb.type !== 'tv' || !TV.episodes) return null;
@@ -235,7 +237,10 @@
         if (!current(it)) return;
         if (first && it.focusEps && kind === 'strip') kind = 'down';    // "Another episode" from the question: straight to the episodes
         first = false;
-        [].forEach.call(box.querySelectorAll('.dbtns .dbtn'), function (b) { if (b.svcName) b.textContent = watchLabel(it, b.svcName); });
+        [].forEach.call(box.querySelectorAll('.dbtns .dbtn'), function (b) {
+          if (b.svcName) b.textContent = watchLabel(it, b.svcName);
+          if (b.classList.contains('dseen')) b.textContent = seenNow(it) ? '✓ Seen' : '○ Mark as seen';
+        });
         if (window.I18N) window.I18N.done(box.querySelector('.dbtns'));
         var rows = navRows(), r = rows.indexOf(rows.filter(function (x) { return x[0] && x[0].classList.contains('ecard'); })[0]);
         if (r < 0) return TV.rebuild();

@@ -123,7 +123,7 @@
         if (TV.episodes && x.seasons) TV.episodes.importTrakt(id, x.seasons, Date.parse(x.last_watched_at) || 0);   // the episodes, for episodes.js (added, never removed)
       });
       var n = TV.seen.merge(map);
-      TV.store('traktSync', {at: Date.now(), count: Object.keys(map).length});
+      TV.store('traktSync', {at: Date.now(), count: Object.keys(map).length, eps: !!TV.episodes});   // eps: the episodes came in too
       found.sort(function (a, b) { return b.at - a.at; });
       var listed = {}; TV.seen.list().forEach(function (x) { listed[x.tmdb.type + ':' + x.tmdb.id] = 1; });
       var finishedCards = [], continueCards = [], work2 = [];
@@ -325,5 +325,6 @@
   var last0 = TV.store('traktSync');
   // (not while a details page or another screen is open: a restart that lands on a details page needs the connection for itself)
   function startSync() { if (TV.view() === 'home') sync(true); else setTimeout(startSync, 5000); }
-  if (configured && tok && (!last0 || Date.now() - last0.at > SYNC_EVERY)) setTimeout(startSync, 8000);
+  // also at once when the last sync is from before episodes.js: until then a series' page knows none of the episodes Trakt has
+  if (configured && tok && (!last0 || Date.now() - last0.at > SYNC_EVERY || (TV.episodes && !last0.eps))) setTimeout(startSync, 8000);
 })();
