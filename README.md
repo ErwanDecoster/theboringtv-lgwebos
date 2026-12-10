@@ -529,7 +529,8 @@ one of that exact year with the same numbers (Disney+ uses Quebec titles: "Sens 
 
 What did not work: Disney+ **series** (`page=browse&id=entity-…`, the only link the catalog has for them) end on an error after the profile choice, with or without the season, and the catalog has no
 episode links, so a Disney+ series opens the app. **Crunchyroll** has no deep link here: LG's catalog lists none of its titles (Frieren, One Piece, Solo Leveling…), its `appinfo.json` declares no
-deep-link parameters and its start page is encrypted. TF1+ was not tried.
+deep-link parameters, its start page is encrypted, and JustWatch (which lists the webOS link of each service it knows: Prime Video, Apple TV, Pathé Home…) has none for it. Tried on the
+C4: the title's address `https://www.crunchyroll.com/watch/<id>` as `contentTarget`, then as `deeplink`, `deepLink`, `target`, `url`, `uri` (and its id as `contentId`): the app opens on its home each time. TF1+ was not tried.
 
 Ids are cached on the TV (`deepIds`, the key carries a version so a change of method asks again). If a lookup finds nothing or takes more than 2.5 s, the app just opens normally.
 
