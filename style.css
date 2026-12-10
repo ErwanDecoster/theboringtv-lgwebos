@@ -66,6 +66,9 @@ main { position: absolute; top: 0; left: 0; width: 100%; padding: 0 72px; z-inde
 .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .card .ttl { position: absolute; left: 16px; right: 16px; bottom: 12px; font-size: 22px; font-weight: 500;
   white-space: normal; text-shadow: 0 2px 8px rgba(0,0,0,.9); }
+/* seen: a small discreet tick, top right of the picture (cards of titles, episodes) */
+.tick, .eck { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; line-height: 26px; text-align: center; border-radius: 50%;
+  background: rgba(0,0,0,.55); color: #fff; font-size: 15px; font-weight: 700; }
 .card .chip { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.6); padding: 4px 10px; border-radius: 6px; font-size: 15px; }
 .card .cap { margin-top: 14px; font-size: 20px; color: #bdc1c6; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; opacity: 0; transition: opacity .2s; }

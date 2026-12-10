@@ -691,9 +691,15 @@
     return Math.max(0, Math.min(left + center - width / 2, left + end - (width - left)));
   }
   function focusEl(e) { for (var r = 0; r < nav.length; r++) { var c = nav[r].indexOf(e); if (c >= 0) { pos.r = r; pos.c = c; focus(); return; } } }
+  // a small tick on the card of a title you saw: a film marked seen, a series whose aired episodes are all seen (episodes.js; Trakt's "seen" only means started)
+  function seenTick(it) {
+    if (!it.tmdb || it.cont) return false;
+    if (it.tmdb.type === 'movie') return isSeen(it);
+    return !!(window.TV && window.TV.episodes && window.TV.episodes.complete(it));
+  }
   function card(it) {
     var c = el('div', 'card f', '<div class="pic"><img src="' + it.img + '" alt="" loading="lazy" decoding="async">' +
-      (it.src === 'YouTube' ? '' : '<b class="ttl">' + esc(it.title) + '</b>') + '</div>' +
+      (it.src === 'YouTube' ? '' : '<b class="ttl">' + esc(it.title) + '</b>') + (seenTick(it) ? '<span class="tick">✓</span>' : '') + '</div>' +
       '<div class="cap">' + esc(it.cap ? it.cap : it.at ? (it.svc ? it.svc.name : it.src) + '  ·  opened ' + ago(it.at) : it.src === 'YouTube' ? it.title : ((it.svcs || it.why) ? it.src + '  ·  ' : '') + it.meta) + '</div>');
     c.item = it; c.onok = function () { TV.itemOk(it); };
     return c;

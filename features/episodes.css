@@ -19,8 +19,6 @@
 .ecard.seen .epic img { opacity: .55; }
 .ecard.soon .epic { opacity: .5; }
 .enum { position: absolute; left: 10px; bottom: 8px; font-size: 20px; font-weight: 600; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
-.eck { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; line-height: 34px; text-align: center; border-radius: 50%;
-  background: #e8eaed; color: #202124; font-size: 20px; font-weight: 700; }
 .ename { margin-top: 10px; font-size: 20px; color: #e8eaed; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .einfo { margin-top: 2px; font-size: 18px; color: #9aa0a6; white-space: nowrap; height: 22px; }
 
