@@ -66,6 +66,38 @@ function luna (uri, params) {
 	});
 }
 
+// LG's own catalog, the one behind the TV's search and voice search: each title comes with the id its streaming app takes as a deep link
+// ("MasterSet_FR|CANALPLUS_https://www.canalplus.com/series/…"). {query} -> {items: [{title, type: 'movie'|'tvshow', provider: 'CANALPLUS', id, year}]}.
+// The search answers in several messages (an acknowledgement, then the results), hence -n 4; ~0.3 s on a C4.
+function catalog (p) {
+	var query = String(p.query || '').trim().slice(0, 100);
+	if (!query) return Promise.resolve({returnValue: false, items: []});
+	return new Promise(function (resolve) {
+		cp.execFile('luna-send', ['-n', '4', '-w', '5000', 'luna://com.webos.service.nlpmanager/search',
+			JSON.stringify({subscribe: true, query: query, start_index: 1, max_results: 20, category_name: 'movie,tvshow'})],
+			{timeout: 8000, maxBuffer: 4 << 20}, function (err, out) {
+				var items = [], seen = {};
+				String(out || '').split('\n').forEach(function (line) {
+					var r; try { r = JSON.parse(line).result; } catch (e) { return; }
+					((r && r.ResponseData) || []).forEach(function (d) {
+						var res = (d.ActionData && d.ActionData.response && d.ActionData.response.results) || [];
+						res.forEach(function (x) {
+							(x.doc || []).forEach(function (doc) {
+								var lp = doc.action_on_click && doc.action_on_click.launch_parameter;
+								var m = lp && /^MasterSet_[A-Z]+\|([A-Z0-9]+)_(.+)$/.exec(lp.itemId || '');
+								if (!m || seen[lp.itemId]) return;
+								seen[lp.itemId] = true;
+								items.push({title: doc.title, type: doc.type, provider: m[1], id: m[2], year: ((doc.display_info && doc.display_info.release_date) || '').slice(0, 4)});
+							});
+						});
+					});
+				});
+				log('catalog ' + query + ': ' + items.length + ' titles' + (err && !items.length ? ' (' + String(err.message).slice(0, 80) + ')' : ''));
+				resolve({returnValue: items.length > 0, items: items});
+			});
+	});
+}
+
 function readSettings (category, keys) {
 	return luna(SETTINGS + 'getSystemSettings', {category: category, keys: keys}).then(function (r) { return r.settings || {}; });
 }
@@ -717,6 +749,7 @@ var POST = {
 	'/volume': function (p) { return volume(p.action); },
 	'/screen': function (p) { return setScreen(p.on === true); },
 	'/trakt': traktCall,
+	'/catalog': catalog,
 	// LG's own home, on request: the foreground watcher would send straight back to TV Home, so it is told to leave it alone for a minute and a half
 	'/lghome': function () {
 		lgHomeUntil = Date.now() + 90000;

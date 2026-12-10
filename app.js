@@ -500,8 +500,40 @@
       params: function (id) { return {contentTarget: 'https://livingroom.hotstar.com/' + id + '?utm_source=lgtv&utm_medium=partner_homepage'}; }},
     // Prime takes Amazon's title id (as LG's own voice search sends it); the service finds it by title.
     amazon: {wait: 5000, lookup: function (it) { return svc('primeGti', {title: it.title}).then(function (r) { return r.gti || null; }); },
-      params: function (gti) { return {contentTarget: gti}; }}
+      params: function (gti) { return {contentTarget: gti}; }},
+    // Below: the id LG's own catalog gives for the title (the TV's search), found by the helper service. Tried on a C4 (France), Dec 2026:
+    // Canal+ opens the series or film page. Disney+ plays films (page=play); its series links (page=browse) end on an error, and the catalog has
+    // no episode links, so a Disney+ series opens the app. Apple TV opened Severance (not checked further, no subscription).
+    'com.disney.disneyplus-prod': {lookup: lgCatalog('DISNEY', /^page=play&/), params: function (id) { return {contentTarget: id}; }},
+    canalplus: {lookup: lgCatalog('CANALPLUS'), params: function (id) { return {contentTarget: id}; }},
+    'com.apple.appletv': {lookup: lgCatalog('APPLETV'), params: function (id) { return {contentTarget: id}; }}
   };
+  // A lookup for DEEP: the title of that provider in LG's catalog that is the same kind (film or series) and the same one, optionally only ids that match `only`.
+  // Same one: the same name, or (the apps name titles their own way: "Marvel Studios' Capitaine America : Le Soldat de l'hiver" for TMDB's "Captain America :
+  // Le Soldat de l'hiver") released the same year, give or take one, sharing the most words of 4+ letters with TMDB's name (at least one).
+  function lgCatalog(provider, only) {
+    var norm = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+    var words = function (s) { return norm(s).split(' ').filter(function (w) { return w.length >= 4; }); };
+    return function (it) {
+      return helper('/catalog', {query: it.title}).then(function (r) {
+        var type = it.tmdb.type === 'movie' ? 'movie' : 'tvshow', year = +((it.meta || '').match(/\b(19|20)\d\d\b/) || [0])[0], mine = words(it.title);
+        var list = (r.items || []).filter(function (x) { return x.provider === provider && x.type === type && (!only || only.test(x.id)); });
+        var best = null, most = 0;
+        list.forEach(function (x) {
+          if (norm(x.title) === norm(it.title)) { best = x; most = 1e3; return; }
+          if (!year || !x.year || Math.abs(x.year - year) > 1) return;
+          var shared = words(x.title).filter(function (w) { return mine.indexOf(w) >= 0; }).length;
+          if (shared > most) { best = x; most = shared; }
+        });
+        if (!best && year) {   // last resort, for names with no word in common (Disney+ uses Quebec titles: "Sens dessus dessous 2" for "Vice-versa 2"):
+          var nums = function (s) { return (norm(s).match(/\b\d+\b/g) || []).join(' '); };     // the only one of that exact year, with the same numbers (sequels)
+          var same = list.filter(function (x) { return +x.year === year && nums(x.title) === nums(it.title); });
+          if (same.length === 1) best = same[0];
+        }
+        return best ? best.id : null;
+      });
+    };
+  }
   function wikidataId(it, prop) {
     var q = 'SELECT ?v WHERE { ?i wdt:' + (it.tmdb.type === 'movie' ? 'P4947' : 'P4983') + ' "' + it.tmdb.id + '" ; wdt:' + prop + ' ?v } LIMIT 1';
     return get('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q))
@@ -510,7 +542,7 @@
   function deepParams(it, app) {
     var d = DEEP[app];
     if (!d || !it.tmdb) return Promise.resolve(null);
-    var key = 'v2:' + app + ':' + it.tmdb.type + ':' + it.tmdb.id, cache = {}; // v2: JustWatch added, retry old misses
+    var key = 'v3:' + app + ':' + it.tmdb.type + ':' + it.tmdb.id, cache = {}; // v3: LG's catalog added (v2: JustWatch), retry old misses
     try { cache = JSON.parse(localStorage.deepIds || '{}'); } catch (e) { /* storage unavailable */ }
     if (key in cache) return Promise.resolve(cache[key] && d.params(cache[key]));
     var find = d.lookup ? d.lookup(it) : wikidataId(it, d.prop);
