@@ -15,7 +15,7 @@
   var root = TV.el('div', '', '<div class="sbg"><div class="sbgl"></div><div class="sbgl"></div></div><div class="sshade"></div>' +
     '<div class="sleft"><div class="sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>' +
     '<span id="sqText"></span><i class="caret"></i><span id="sqClear" class="f" title="Clear" hidden>&#10005;</span></div><div id="skb"></div><div id="syt"></div></div>' +
-    '<div class="sright"><div id="sfilt"></div><h3 id="sresTitle"></h3><div id="sres" class="sgrid"></div></div>');
+    '<div class="sright"><div id="sfilt"></div><h3 id="sresTitle"></h3><div class="sgw"><div id="sres" class="sgrid"></div></div></div>');
   root.id = 'search'; root.hidden = true;
   document.body.appendChild(root);
   var $ = function (id) { return document.getElementById(id); };
@@ -52,9 +52,13 @@
   var canDictate = !!((LOCAL || (K.HA_URL && K.HA_TOKEN)) && TV.onTV);
   var MIC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
   var delKey = key(DELETE_ICON, 'wide', back1); delKey.style.gridColumn = 'span 6'; digitsRow.appendChild(delKey);
-  var spaceKey = key('Space', 'wide', function () { type(' '); }); spaceKey.style.gridColumn = (Math.round((T - 26) / 2) + 1) + ' / span 26'; actions.appendChild(spaceKey);
+  var spaceKey = key('Space', 'wide', function () { type(' '); }); spaceKey.style.gridColumn = (Math.round((T - 32) / 2) + 1) + ' / span 32'; actions.appendChild(spaceKey);
+  // the microphone sits at the right end of the search field, one press up from the keyboard; once there is text the clear button takes its place
   var micKey = null;
-  if (canDictate) { micKey = key(MIC_ICON, 'wide', function () { dictate(); }); micKey.style.gridColumn = (T - 5) + ' / span 6'; actions.appendChild(micKey); }
+  if (canDictate) {
+    micKey = TV.el('span', 'f', MIC_ICON); micKey.id = 'sqMic'; micKey.title = 'Voice search'; micKey.onok = function () { dictate(); };
+    root.querySelector('.sq').appendChild(micKey);
+  }
   $('skb').appendChild(actions);
   function key(label, cls, fn) { var k = TV.el('span', 'skey f' + (cls.length > 1 ? ' ' + cls : ''), label); k.onok = fn; return k; }
   var yt = TV.el('span', 'schip f');
@@ -189,6 +193,7 @@
     $('sqText').className = q ? '' : 'ph';
     var showX = !!q, hadX = !$('sqClear').hidden;
     $('sqClear').hidden = !showX;
+    if (micKey) micKey.hidden = showX;
     if (showX !== hadX && TV.view() === 'search') TV.rebuild();
     root.querySelector('.sq').classList.toggle('empty', !q);       // empty: the caret goes before the placeholder, where typing will start
     yt.innerHTML = '<b>&#9654;</b> Search YouTube' + (q.trim() ? ' for “' + esc(q.trim()) + '”' : '');
@@ -274,10 +279,10 @@
   // Navigation. Left column: the field, the rows of keys, the YouTube link; up / down there go by position, not by rank (the rows of keys are staggered and
   // have different numbers of keys: the key above or below is the one whose centre is the nearest). Right column: the filters, then the grid of results, three
   // across. Right from the end of a row of the left column goes to the results; left from the first column of the results comes back to the keyboard.
-  var COLS_GRID = 3;
+  var COLS_GRID = 2;
   function centerX(e) { var r = e.getBoundingClientRect(); return r.left + r.width / 2; }
   function layout() {
-    var left = [[].concat($('sqClear').hidden ? [] : [$('sqClear')])].concat([].slice.call(root.querySelectorAll('.skrow')).map(function (r) { return [].slice.call(r.children); }), [[yt]]);
+    var left = [[].concat($('sqClear').hidden ? [] : [$('sqClear')], micKey && !micKey.hidden ? [micKey] : [])].concat([].slice.call(root.querySelectorAll('.skrow')).map(function (r) { return [].slice.call(r.children); }), [[yt]]);
     var cards = [].slice.call($('sres').children), grid = [];
     for (var i = 0; i < cards.length; i += COLS_GRID) grid.push(cards.slice(i, i + COLS_GRID));
     var right = [[].slice.call($('sfilt').children)].concat(grid);

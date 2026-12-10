@@ -3,19 +3,22 @@
 /* two columns: field + keyboard on the left, filters + results on the right; the focused result's art behind, dimmed */
 #search .sbg, #search .sbgl, #search .sshade { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 #search .sbgl { opacity: 0; transition: opacity .6s ease-in-out; }
-#search .sbgl.on { opacity: .6; }
+#search .sbgl.on { opacity: .85; }
 #search .sbgl canvas { width: 100%; height: 100%; display: block; }
-#search .sshade { background: linear-gradient(90deg, rgba(0,0,0,.9) 0%, rgba(0,0,0,.82) 38%, rgba(0,0,0,.5) 100%); }
+#search .sshade { background: linear-gradient(90deg, rgba(0,0,0,.7) 0%, rgba(0,0,0,.55) 40%, rgba(0,0,0,.35) 100%); }
 .sleft { position: absolute; left: 72px; top: 64px; width: 640px; }
-.sright { position: absolute; left: 790px; right: 72px; top: 64px; bottom: 0; overflow: hidden; }
+/* the right column: the filters and the title stay put; under them the grid scrolls inside its own clipped box (.sgw), whose padding leaves room for the
+   focused card (scaled up, with its ring) so nothing of it is cut */
+.sright { position: absolute; left: 766px; right: 48px; top: 40px; bottom: 0; padding: 24px 24px 0; display: flex; flex-direction: column; }
+.sgw { flex: 1; min-height: 0; overflow: hidden; margin: 0 -24px; padding: 16px 24px 0; }
 #sfilt { white-space: nowrap; height: 62px; margin-bottom: 18px; }
 #sfilt .schip { margin-right: 12px; }
 .schip.sel { background: rgba(255,255,255,.3); box-shadow: inset 0 0 0 2px rgba(255,255,255,.6); }
-#sres.sgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 26px; transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+#sres.sgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 34px; transition: transform .25s cubic-bezier(.2,.8,.2,1); }
 #search #sres .card { width: auto; min-width: 0; margin: 0; }
-#sres .card .pic { height: 186px; }
+#sres .card .pic { height: 288px; }
 #search .sq { position: relative; display: flex; align-items: center; height: 76px; padding: 0 28px; border-radius: 38px; background: #303134; font-size: 30px; width: 100%; }
-#search .sq svg { width: 40px; height: 40px; margin-right: 22px; color: #9aa0a6; flex: none; }
+#search .sq > svg { width: 40px; height: 40px; margin-right: 22px; color: #9aa0a6; flex: none; }
 #search .sq .ph { color: #9aa0a6; }
 #search .caret { width: 3px; height: 40px; background: #8ab4f8; margin-left: 4px; animation: sblink 1s steps(1) infinite; }
 @keyframes sblink { 50% { opacity: 0; } }
@@ -30,10 +33,14 @@
 .schip { display: inline-block; padding: 12px 26px; border-radius: 28px; font-size: 22px; background: #303134; color: #e8eaed; }
 .schip b { color: #f44; margin-right: 6px; }
 #sresTitle { font-size: 24px; font-weight: 500; margin-bottom: 18px; color: #e8eaed; }
-#search .sq svg { order: -2; }
+#search .sq > svg { order: -2; }
 #search .sq.empty .caret { order: -1; margin: 0 8px 0 0; }
 @keyframes smic { 50% { opacity: .55; } }
 .skey.listening { background: #d93025; color: #fff; animation: smic 1s ease-in-out infinite; }
 #sqClear { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #9aa0a6; background: rgba(255,255,255,.08); flex: none; transition: background .15s, color .15s, transform .15s; }
-#sqClear[hidden] { display: none; }
+#sqClear[hidden], #sqMic[hidden] { display: none; }
+#sqMic { margin-left: auto; width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #e8eaed; background: rgba(255,255,255,.12); flex: none; transition: background .15s, color .15s, transform .15s; }
+#sqMic svg { width: 30px; height: 30px; }
+#sqMic.focus { background: #fff; color: #202124; transform: scale(1.1); }
+#sqMic.listening { background: #d93025; color: #fff; animation: smic 1s ease-in-out infinite; }
 #sqClear.focus { background: #fff; color: #202124; transform: scale(1.1); }

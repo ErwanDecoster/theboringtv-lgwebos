@@ -151,7 +151,7 @@ html:has(body.theme-tvos) { background: #000; }
 .theme-tvos #search { background: #000; }
 .theme-tvos #search .sq { background: var(--glass2); border-radius: 38px; }
 .theme-tvos .sleft { left: 90px; }
-.theme-tvos .sright { right: 90px; }
+.theme-tvos .sright { right: 66px; }
 .theme-tvos .skey { background: rgba(255,255,255,.1); color: var(--t1); }
 .theme-tvos .skey.focus { background: #fff; color: #000; }
 .theme-tvos #search .caret { background: #fff; }
@@ -161,7 +161,7 @@ html:has(body.theme-tvos) { background: #000; }
 .theme-tvos .schip { border-radius: 30px; font-weight: 600; }
 .theme-tvos .skey.focus, .theme-tvos .schip.focus { background: #fff; color: #000; }
 .theme-tvos #sresTitle { font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
-.theme-tvos #sqClear.focus { background: #fff; color: #000; }
+.theme-tvos #sqClear.focus, .theme-tvos #sqMic.focus { background: #fff; color: #000; }
 
 /* profiles */
 .theme-tvos #prof { background: #000; color: #fff; }
