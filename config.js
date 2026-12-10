@@ -31,13 +31,13 @@ window.CONFIG = {
     {id: 'com.3827031.168353', title: 'ARTE', color: '#fa4a1b'},
     {id: 'com.crunchyroll.webapp', title: 'Crunchyroll', color: '#f47521'},
     {id: 'tv.twitch.tv.starshot.lg', title: 'Twitch', icon: 'twitch.jpg', color: '#9146ff'},
-    {id: 'com.webos.app.livetv', title: 'TV en direct', color: '#d93025'},
-    {id: 'com.webos.app.hdmi1', title: 'HDMI 1', color: '#3c4043'},
-    {id: 'com.webos.app.hdmi2', title: 'HDMI 2', color: '#3c4043'},
-    {id: 'com.webos.app.hdmi3', title: 'HDMI 3', color: '#3c4043'},
-    {id: 'com.webos.app.hdmi4', title: 'HDMI 4', color: '#3c4043'},
-    {id: 'com.webos.app.browser', title: 'Navigateur', color: '#1a73e8'},
-    {id: 'com.palm.app.settings', title: 'Réglages', icon: 'settings.png', color: '#5f6368'},
-    {id: 'org.webosbrew.hbchannel', title: 'Homebrew Channel', icon: 'homebrew.png', color: '#262d3d'}   // only shown when installed; keeps it reachable when the helper service is not running (the full app list comes from it)
+    {id: 'com.webos.app.livetv', title: 'TV en direct', color: '#2c2c2e'},
+    {id: 'com.webos.app.hdmi1', title: 'HDMI 1', color: '#2c2c2e'},
+    {id: 'com.webos.app.hdmi2', title: 'HDMI 2', color: '#2c2c2e'},
+    {id: 'com.webos.app.hdmi3', title: 'HDMI 3', color: '#2c2c2e'},
+    {id: 'com.webos.app.hdmi4', title: 'HDMI 4', color: '#2c2c2e'},
+    {id: 'com.webos.app.browser', title: 'Navigateur', color: '#2c2c2e'},
+    {id: 'com.palm.app.settings', title: 'Réglages', icon: 'settings.png', color: '#2c2c2e'},
+    {id: 'org.webosbrew.hbchannel', title: 'Homebrew Channel', icon: 'homebrew.png', color: '#2c2c2e'}   // only shown when installed; keeps it reachable when the helper service is not running (the full app list comes from it)
   ]
 };

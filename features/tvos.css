@@ -13,7 +13,7 @@ html:has(body.theme-tvos) { background: #000; }
 .theme-tvos #shade { background:
   linear-gradient(180deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,0) 230px),
   linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.28) 34%, rgba(0,0,0,0) 60%),
-  linear-gradient(0deg, #000 6%, rgba(0,0,0,.72) 30%, rgba(0,0,0,0) 62%); }
+  linear-gradient(0deg, #000 30%, rgba(0,0,0,.85) 40%, rgba(0,0,0,0) 65%); }   /* opaque black before the apps row: the tiles never sit on the poster */
 .theme-tvos.scrolled #shade { background: linear-gradient(180deg, rgba(0,0,0,.74) 0%, rgba(0,0,0,.88) 100%); }
 
 /* top bar: clock and weather on the left, the tabs centred, buttons on the right */
@@ -69,8 +69,11 @@ html:has(body.theme-tvos) { background: #000; }
 .theme-tvos .focus.card::after { bottom: 20px; height: 54px; }
 .theme-tvos .app { position: relative; }
 .theme-tvos .focus.app::after { bottom: 34px; height: 44px; }
-.theme-tvos .focus .pic { transform: scale(1.08); box-shadow: none; }
-.theme-tvos .focus .disc { transform: scale(1.1); box-shadow: none; }
+.theme-tvos .focus .pic { transform: scale(1.08); }
+.theme-tvos .focus .disc { transform: scale(1.1); }
+/* one focus everywhere: a white ring with a black one inside (it still stands out on a white tile), set once, never animated */
+.theme-tvos .focus .pic, .theme-tvos .focus .disc, .theme-tvos .ecard.focus .epic { box-shadow: 0 0 0 3px #000, 0 0 0 7px #fff; }
+.theme-tvos .epic { border-radius: 22px; }
 .theme-tvos .focus .cap { color: var(--t1); }
 
 /* apps: rounded squares, whatever the icon shape setting says */
@@ -161,9 +164,11 @@ html:has(body.theme-tvos) { background: #000; }
 
 /* design review fixes */
 /* 1. icons with no background of their own (CANAL+, Apple TV...) still get a tile you can see and focus */
-/* a faint ring and veil: the brand colours stay true, a transparent or black icon still reads as a tile */
-.theme-tvos .app .disc { outline: 2px solid rgba(255,255,255,.16); outline-offset: -2px; }
-.theme-tvos .app .disc::before { content: ''; position: absolute; inset: 0; background: rgba(255,255,255,.06); }
+/* one neutral tile for every app (over the colour each brings), a ring you can see at 3 m, and a dark veil at rest that lifts on the focused one:
+   the brands stay recognisable, the focus is the brightest thing on screen, and the white icons stop glaring (UI review, Dec 2026) */
+.theme-tvos .app .disc { background: #1c1c1e !important; outline: 2px solid rgba(255,255,255,.22); outline-offset: -2px; }
+.theme-tvos .app .disc::before { content: ''; position: absolute; inset: 0; z-index: 2; background: rgba(0,0,0,.28); transition: opacity .15s; }
+.theme-tvos .app.focus .disc::before { opacity: 0; }
 .theme-tvos .app .disc img, .theme-tvos .app .disc .txt { position: relative; }
 /* 4. secondary text: readable at 3 m */
 .theme-tvos .tl small, .theme-tvos .tip p, .theme-tvos .srow p, .theme-tvos .wxstats small { color: rgba(255,255,255,.62); }

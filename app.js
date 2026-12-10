@@ -119,7 +119,7 @@
       apps = r.apps.map(function (a) {
         var k = known[a.id] || {}, url = a.icon ? HELPER + '/icon/' + encodeURIComponent(a.id) : undefined;
         if (url && !icons[a.id]) missing.push({id: a.id, url: url});
-        return {id: a.id, title: names[a.id] || k.title || a.title, color: k.color || a.color || '#3c4043', icon: k.icon, img: icons[a.id] || url, removable: !!a.removable};
+        return {id: a.id, title: names[a.id] || k.title || a.title, color: k.color || a.color || '#2c2c2e', icon: k.icon, img: icons[a.id] || url, removable: !!a.removable};
       }).sort(function (a, b) { return (rank[a.id] === undefined ? 1e4 : rank[a.id]) - (rank[b.id] === undefined ? 1e4 : rank[b.id]); });
       cacheIcons(missing); // keep them, so the icons are still there when the service is not
     });
@@ -937,7 +937,7 @@
         c.width = BAKE_W; c.height = BAKE_H;
         var pad = 10, W = BAKE_W + pad * 2, H = BAKE_H + pad * 2;                 // draw larger than the canvas so the blur has no pale edge
         var k = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
-        if ('filter' in x) x.filter = 'blur(4px) saturate(1.4) brightness(.7)';
+        if ('filter' in x) x.filter = 'blur(4px) saturate(.45) brightness(.4)';   // a muted tint, not the poster's colours: the colour on screen is the cards' (UI review, Dec 2026)
         x.drawImage(im, (BAKE_W - w) / 2, (BAKE_H - h) / 2, w, h);
         resolve(c);
       };
@@ -1038,11 +1038,15 @@
   function setBlur(src) { if (src && src !== lastBlur) { lastBlur = src; blurFader.show(src); } }
   // Swap backgrounds only once focus rests, so holding an arrow key doesn't decode/blur every card.
   var detailTimer = 0, blurTimer = 0;
+  // In the rows the tint changes with the row, not with each card: a background that changes colour at every press competes with the focus.
+  var tintRow = -1;
   function bgFor(it, scrolled) {
     clearTimeout(bgTimer);
+    if (!scrolled) tintRow = -1;
     bgTimer = setTimeout(function () {
-      if (scrolled) setBlur(it && it.blur); else { var h = it && fullOk(it) ? it : heroItems[heroIdx]; if (h) setBg(h.bg, h.blur, h !== it); }
-    }, 170);
+      if (scrolled) { if (pos.r !== tintRow || !lastBlur) { tintRow = pos.r; setBlur(it && it.blur); } }
+      else { var h = it && fullOk(it) ? it : heroItems[heroIdx]; if (h) setBg(h.bg, h.blur, h !== it); }
+    }, scrolled ? 600 : 170);
     clearTimeout(warmTimer); warmTimer = setTimeout(warm, 150);
     // the focused card's blurred art is what a details page will show first: ready within a moment of the focus, so OK finds it
     clearTimeout(blurTimer); if (it && it.blur) blurTimer = setTimeout(function () { bakeAhead(it.blur); }, 60);
@@ -1121,7 +1125,7 @@
   var heroAuto = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   function stepHero(d, auto) { if (!heroItems.length) return; if (!auto) heroAuto = false; heroIdx = (heroIdx + d + heroItems.length) % heroItems.length; showHero(); }
   var idleSince = Date.now();
-  setInterval(function () { if (S.autoplay && heroAuto && view === 'home' && !document.body.classList.contains('scrolled') && Date.now() - idleSince > 11000) stepHero(1, true); }, 12000);
+  setInterval(function () { if (S.autoplay && heroAuto && view === 'home' && !document.body.classList.contains('scrolled') && Date.now() - idleSince > 29000) stepHero(1, true); }, 30000);   // every 30 s: the colour of the whole screen changes with it
 
   // ---------- navigation (keys + pointer) ----------
   var nav = [], pos = {r: 0, c: 0}, mem = {}, view = 'home', prevView = 'home';
