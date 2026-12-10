@@ -90,7 +90,7 @@
     // episodes
     'Start with': 'Commencer par', 'Up to date': 'À jour', 'All seen': 'Tout vu', 'Not aired yet': 'Pas encore diffusé', 'the app': 'l’application',
     'Could not load the episodes': 'Impossible de charger les épisodes', 'What did you watch?': 'Qu’avez-vous regardé ?', 'You opened it a while ago': 'Vous l’avez ouvert il y a un moment',
-    'Another episode': 'Un autre épisode'
+    'Another episode': 'Un autre épisode', 'Next in the saga': 'Suite de la saga'
   };
 
   // Weather conditions have a dictionary of their own: "Clear" is a different word on the keyboard, "Snow" or "Rain" could be a title.

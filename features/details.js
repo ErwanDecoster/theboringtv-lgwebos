@@ -217,9 +217,11 @@
     }
     box.querySelector('.dextra').textContent = extra;
     var sec = episodesOf(it);
-    page.classList.toggle('dtv', !!sec);
+    var sg = sagaRow(it);
+    page.classList.toggle('dtall', !!sec || !!(sg && sg.full));
     page.classList.remove('down');
     if (sec) page.appendChild(sec);
+    if (sg) page.appendChild(sg);
     if (d) fill(it, d);
   }
   // ---------- a series' episodes (features/episodes.js) ----------
@@ -249,9 +251,28 @@
     }
     return it.epsBox;
   }
+  // a film of a saga: the films after it (features/sagas.js), a row above "More like this"; made once per page, filled when TMDB answers
+  function sagaRow(it) {
+    if (it.tmdb.type !== 'movie' || !TV.sagas) return null;
+    if (!it.sagaBox) {
+      var row = TV.el('section', 'dsaga', '<h3>Next in the saga</h3>'), strip = TV.el('div', 'strip');
+      row.appendChild(strip);
+      Object.defineProperty(it, 'sagaBox', {value: row, configurable: true, writable: true});
+      TV.sagas.following(it.tmdb.id).then(function (list) {
+        if (!list.length) return;
+        list.forEach(function (x) { strip.appendChild(TV.card(Object.assign(x, {src: 'Next in the saga'}))); });
+        row.full = true;
+        if (!current(it)) return;
+        if (window.I18N) window.I18N.done(row);
+        page.classList.add('dtall');
+        var p = TV.pos(); TV.rebuild(p.r, p.c);
+      }, function () { /* no row */ });
+    }
+    return it.sagaBox;
+  }
   function navRows() {
-    var strip = page.querySelector('.dmore .strip'), sec = page.querySelector('.deps');
-    var rows = [[].slice.call(box.querySelectorAll('.dbtns .f'))].concat(sec && sec.rows ? sec.rows() : [], [strip ? [].slice.call(strip.children) : []]);
+    var strip = page.querySelector('.dmore .strip'), sec = page.querySelector('.deps'), saga = page.querySelector('.dsaga .strip');
+    var rows = [[].slice.call(box.querySelectorAll('.dbtns .f'))].concat(sec && sec.rows ? sec.rows() : [], [saga ? [].slice.call(saga.children) : []], [strip ? [].slice.call(strip.children) : []]);
     return rows.filter(function (r) { return r.length; });
   }
   // cast and "More like this": B, which arrives after the page is up (or with it, when already known)
@@ -299,8 +320,8 @@
       if (p.classList.contains('strip') || p.classList.contains('estrip')) p.style.transform = 'translateX(' + -TV.stripShift(e) + 'px)';
       if (e.onfocused) e.onfocused();
       // a series' page is taller than the screen (its episodes come before "More like this"): it moves up to show the row below
-      // (its shade moves down as much, so it stays where it is on screen: see .dtv.down in episodes.css)
-      if (page.classList.contains('dtv')) page.classList.toggle('down', !!p.closest('.dmore'));
+      // (its shade moves down as much, so it stays where it is on screen: see .dtall.down in details.css)
+      if (page.classList.contains('dtall')) page.classList.toggle('down', !!p.closest('.dmore'));
     },
     back: function () {
       var o = stack.length === 1 && origin;

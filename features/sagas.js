@@ -50,13 +50,21 @@
   }
   function collection(c) { return TV.tmdb('collection/' + c.id).then(function (r) { return {name: r.name || c.name, films: r.parts || []}; }); }
 
-  // a film was seen: the first one after it in its saga that you have not seen nor turned down
-  function follow(id) {
+  // a film's saga: {sid, l} (its list, see sagaList), or null when it is in none
+  function sagaOf(id) {
     return TV.tmdb('movie/' + id, '&append_to_response=keywords').then(function (d) {
       var kws = ((d.keywords || {}).keywords || []).map(function (k) { return k.id; });
       var sid = kws.indexOf(MCU) >= 0 ? 'mcu' : d.belongs_to_collection ? 'c' + d.belongs_to_collection.id : null;
-      if (!sid) return;
-      return sagaList(sid, sid === 'mcu' ? mcu : function () { return collection(d.belongs_to_collection); }).then(function (l) {
+      if (!sid) return null;
+      return sagaList(sid, sid === 'mcu' ? mcu : function () { return collection(d.belongs_to_collection); }).then(function (l) { return {sid: sid, l: l}; });
+    });
+  }
+  // a film was seen: the first one after it in its saga that you have not seen nor turned down
+  function follow(id) {
+    return sagaOf(id).then(function (g) {
+      if (!g) return;
+      var sid = g.sid;
+      return Promise.resolve(g.l).then(function (l) {
         var at = l.ids.indexOf(+id);
         if (at < 0) return;
         for (var i = at + 1; i < l.ids.length; i++) {
@@ -83,6 +91,14 @@
   }, 12000);
 
   TV.sagas = {
+    // the films after this one in its saga, in release order (at most 12): the "Next in the saga" row of a film's page. [] when it is in none
+    following: function (id) {
+      return sagaOf(id).then(function (g) {
+        if (!g) return [];
+        var at = g.l.ids.indexOf(+id);
+        return at < 0 ? [] : g.l.ids.slice(at + 1, at + 13).map(function (x) { return TV.fromTmdb(g.l.m[x]); });
+      });
+    },
     // dated by when the film before it was seen, so the row keeps its order of what you did last
     cards: function () {
       return Object.keys(next).map(function (k) { return Object.assign({}, next[k].card, {at: next[k].at}); })
