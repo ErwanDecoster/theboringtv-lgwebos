@@ -222,7 +222,7 @@
     page.classList.toggle('dtall', !!sec || !!(sg && sg.full));
     page.classList.remove('down');
     if (sec) page.appendChild(sec);
-    if (sg) page.appendChild(sg);
+    if (sg) { page.appendChild(sg); alignSaga(sg); }
     if (d) fill(it, d);
   }
   // ---------- a series' episodes (features/episodes.js) ----------
@@ -280,6 +280,7 @@
         rows.forEach(function (x, i) { if (x[0] && x[0].parentNode === strip) r = i; });
         if (r >= 0) TV.setColumn(r, row.land);
         TV.rebuild(p.r, p.c);
+        alignSaga(row);
       }, function () { /* no row */ });
     }
     return it.sagaBox;
@@ -288,6 +289,14 @@
     var strip = e.parentNode, last = strip.lastElementChild, end = last.offsetLeft + last.offsetWidth;
     var room = (document.documentElement.clientWidth || 1920) - strip.parentNode.getBoundingClientRect().left - 72;
     return Math.max(0, Math.min(e.offsetLeft, end - room));
+  }
+  // the saga row is drawn already scrolled to the film the focus will land on, so going down to it does not slide it (no animation for this first placement)
+  function alignSaga(row) {
+    var strip = row.querySelector('.strip'), card = row.full && strip.children[row.land || 0];
+    if (!card || !row.parentNode || strip.contains(document.querySelector('.focus'))) return;
+    strip.style.transition = 'none';
+    strip.style.transform = 'translateX(' + -leftShift(card) + 'px)';
+    void strip.offsetWidth; strip.style.transition = '';
   }
   function navRows() {
     var strip = page.querySelector('.dmore .strip'), sec = page.querySelector('.deps'), saga = page.querySelector('.dsaga .strip');
