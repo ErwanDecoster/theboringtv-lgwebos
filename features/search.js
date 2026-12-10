@@ -8,10 +8,14 @@
   var ROWS = LAYOUTS[TV.S.keyboard] || LAYOUTS.azerty;
   // the delete key is drawn, not typed: the character for it (U+232B) is missing from the TV's fonts and showed as an empty box
   var DELETE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="M16 9.5l-5 5M11 9.5l5 5"/></svg>';
-  var q = '', seq = 0, timer, where = {}; // where: 'tv/123' -> label html (cache)
+  var q = '', seq = 0, timer;
 
-  var root = TV.el('div', '', '<div class="sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>' +
-    '<span id="sqText"></span><i class="caret"></i><span id="sqClear" class="f" title="Clear" hidden>&#10005;</span></div><span id="sxclose" class="f" title="Close">&#10005;</span><div id="skb"></div><div id="syt"></div><h3 id="sresTitle"></h3><div id="sres" class="strip"></div>');
+  // Two columns (UI review, Dec 2026): the field and a compact keyboard on the left, the results as a grid on the right with filters above; behind, the focused
+  // result's art, blurred and dimmed, like the home rows. Back closes the page (no close button). Before anything is typed: recent searches and what is trending.
+  var root = TV.el('div', '', '<div class="sbg"><div class="sbgl"></div><div class="sbgl"></div></div><div class="sshade"></div>' +
+    '<div class="sleft"><div class="sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>' +
+    '<span id="sqText"></span><i class="caret"></i><span id="sqClear" class="f" title="Clear" hidden>&#10005;</span></div><div id="skb"></div><div id="syt"></div></div>' +
+    '<div class="sright"><div id="sfilt"></div><h3 id="sresTitle"></h3><div id="sres" class="sgrid"></div></div>');
   root.id = 'search'; root.hidden = true;
   document.body.appendChild(root);
   var $ = function (id) { return document.getElementById(id); };
@@ -56,7 +60,6 @@
   var yt = TV.el('span', 'schip f');
   yt.onok = function () { TV.launch('youtube.leanback.v4', {contentTarget: 'https://www.youtube.com/tv#/search?q=' + encodeURIComponent(q.trim())}); };
   $('syt').appendChild(yt);
-  $('sxclose').onok = function () { TV.closeView(); };
 
   // ---- dictation ----
   var dict = null;     // the running dictation: {ws, abort, phase}
@@ -187,7 +190,7 @@
     var showX = !!q, hadX = !$('sqClear').hidden;
     $('sqClear').hidden = !showX;
     if (showX !== hadX && TV.view() === 'search') TV.rebuild();
-    root.firstChild.classList.toggle('empty', !q);       // empty: the caret goes before the placeholder, where typing will start
+    root.querySelector('.sq').classList.toggle('empty', !q);       // empty: the caret goes before the placeholder, where typing will start
     yt.innerHTML = '<b>&#9654;</b> Search YouTube' + (q.trim() ? ' for “' + esc(q.trim()) + '”' : '');
     clearTimeout(timer);
     timer = setTimeout(run, 350);
@@ -200,29 +203,56 @@
     req.then(function (r) {
       if (my !== seq) return; // a newer query won
       var list = r.results.filter(function (m) { return m.media_type !== 'person' && (m.poster_path || m.backdrop_path); }).slice(0, 20);
-      $('sresTitle').textContent = s.length < 2 ? 'Trending searches' : list.length ? 'Results for “' + s + '”' : 'No results for “' + s + '”';
-      show(list);
-    }).catch(function () { if (my === seq) { $('sresTitle').textContent = 'Search failed, check the connection'; show([]); } });
+      paintFilters();
+      show(list, s.length < 2 ? 'Trending searches' : list.length ? 'Results for “' + s + '”' : 'No results for “' + s + '”');
+    }).catch(function () { if (my === seq) show([], 'Search failed, check the connection'); });
   }
 
-  function show(list) {
-    var strip = $('sres'); strip.innerHTML = ''; strip.style.transform = '';
-    list.forEach(function (m, i) {
-      var it = TV.fromTmdb(m), c = TV.card(it);              // the same card as on the home screen
-      strip.appendChild(c);
-      if (i < 8) watch(it, c.querySelector('.cap')); // ponytail: providers for first 8 only, the rest keep the usual caption
-    });
-    if (TV.view() === 'search') TV.rebuild();
+  // Filters over the results: all, films, series, on my services (that one waits for where each title streams). Nothing typed: the chips are your recent searches.
+  var FILTERS = [['all', 'All'], ['movie', 'Movies'], ['tv', 'TV shows'], ['mine', 'On my services']], filt = 'all', lastList = [], lastTitle = '';
+  var recent = TV.store('recentSearches') || [];
+  function remember(text) {
+    text = text.trim(); if (text.length < 2) return;
+    recent = [text].concat(recent.filter(function (x) { return x.toLowerCase() !== text.toLowerCase(); })).slice(0, 6);
+    TV.store('recentSearches', recent);
   }
+  function chip(label, on, fn) { var c = TV.el('span', 'schip f' + (on ? ' sel' : ''), esc(label)); c.onok = fn; return c; }
+  function paintFilters() {
+    var box = $('sfilt'); box.innerHTML = '';
+    if (q.trim().length < 2) recent.forEach(function (t) { box.appendChild(chip(t, false, function () { setQ(t); })); });
+    else FILTERS.forEach(function (f) { box.appendChild(chip(f[1], filt === f[0], function () { filt = f[0]; paintFilters(); show(lastList, lastTitle, true); })); });
+    box.classList.toggle('recent', q.trim().length < 2);
+  }
+  var MAX = 12;
+  function show(list, title, keepFocus) {
+    lastList = list; lastTitle = title;
+    var grid = $('sres'), my = ++shown, typed = q.trim().length >= 2;
+    var kind = typed && (filt === 'movie' || filt === 'tv') ? list.filter(function (m) { return (m.media_type || (m.title ? 'movie' : 'tv')) === filt; }) : list;
+    var mine = typed && filt === 'mine';
+    var ready = mine ? Promise.all(kind.map(function (m) { var it = TV.fromTmdb(m); return lookup(it).then(function (w) { return w.mine ? m : null; }); }))
+      .then(function (l) { return l.filter(Boolean); }) : Promise.resolve(kind);
+    ready.then(function (items) {
+      if (my !== shown) return;
+      grid.innerHTML = ''; grid.style.transform = '';
+      $('sresTitle').textContent = items.length || !typed ? title : mine ? 'Nothing on your services' : title;
+      items.slice(0, MAX).forEach(function (m) {
+        var it = TV.fromTmdb(m), c = TV.card(it);              // the same card as on the home screen
+        c.onok = function () { remember(q); TV.itemOk(it); };
+        grid.appendChild(c);
+        watch(it, c.querySelector('.cap'));
+      });
+      if (TV.view() === 'search') { if (keepFocus) { var p = TV.pos(); TV.rebuild(p.r, p.c); } else TV.rebuild(); }
+    });
+  }
+  var shown = 0;
 
   // "Where can I watch it": your services first, then other streamers, else rent/buy. It leads the card's caption, which shows under the
   // focused card exactly as on the home screen.
   var fr = TV.S.uiLang !== 'en';
-  function watch(it, cap) {
+  var asked = {};
+  function lookup(it) {   // -> {label, mine: on one of your services}, kept for the session
     var t = it.tmdb, k = t.type + '/' + t.id;
-    var put = function (label) { cap.textContent = label ? label + '  ·  ' + it.meta : it.meta; };
-    if (where[k] != null) return put(where[k]);
-    TV.tmdb(k + '/watch/providers').then(function (r) {
+    if (!asked[k]) asked[k] = TV.tmdb(k + '/watch/providers').then(function (r) {
       var reg = r.results[TV.C.REGION] || {}, mine = [], other = [];
       (reg.flatrate || []).concat(reg.free || [], reg.ads || []).forEach(function (p) {
         var s = TV.svcFor(p.provider_name), name = s ? s.name : p.provider_name.replace(/ (Amazon|Apple TV) Channel$/, '');
@@ -230,35 +260,62 @@
         else if (other.indexOf(name) < 0 && mine.indexOf(name) < 0) other.push(name);
       });
       var rent = (reg.rent || reg.buy || [])[0];
-      put(where[k] = mine.length ? mine.join(', ') + (other.length ? ', ' + other[0] : '') :
+      return {mine: mine.length > 0, label: mine.length ? mine.join(', ') + (other.length ? ', ' + other[0] : '') :
         other.length ? other.slice(0, 2).join(', ') :
         rent ? (reg.rent ? (fr ? 'Location : ' : 'Rent: ') : (fr ? 'Achat : ' : 'Buy: ')) + rent.provider_name :
-        (fr ? 'Pas en streaming en ' : 'Not streaming in ') + TV.C.REGION);
-    }).catch(function () { /* the usual caption stays */ });
+        (fr ? 'Pas en streaming en ' : 'Not streaming in ') + TV.C.REGION};
+    }, function () { delete asked[k]; return {mine: false, label: ''}; });
+    return asked[k];
+  }
+  function watch(it, cap) {
+    lookup(it).then(function (w) { cap.textContent = w.label ? w.label + '  ·  ' + it.meta : it.meta; });
   }
 
-  // Up / down by position, not by rank: the rows of keys are staggered and have different numbers of keys, so the key above or below is the one
-  // whose centre is the nearest to the centre of the focused key. (The row of results keeps the usual behaviour.)
+  // Navigation. Left column: the field, the rows of keys, the YouTube link; up / down there go by position, not by rank (the rows of keys are staggered and
+  // have different numbers of keys: the key above or below is the one whose centre is the nearest). Right column: the filters, then the grid of results, three
+  // across. Right from the end of a row of the left column goes to the results; left from the first column of the results comes back to the keyboard.
+  var COLS_GRID = 3;
   function centerX(e) { var r = e.getBoundingClientRect(); return r.left + r.width / 2; }
-  function vertical(d) {
-    var cur = document.querySelector('.focus'), rows = searchRows(), r = -1;
-    rows.forEach(function (row, i) { if (row.indexOf(cur) >= 0) r = i; });
-    var to = rows[r + d];
-    if (r < 0 || !to || cur.parentNode.id === 'sres' || to[0].parentNode.id === 'sres') return false;
-    var x = centerX(cur), best = 0, gap = 1e9;
-    to.forEach(function (e, i) { var g = Math.abs(centerX(e) - x); if (g < gap) { gap = g; best = i; } });
-    TV.rebuild(r + d, best);
+  function layout() {
+    var left = [[].concat($('sqClear').hidden ? [] : [$('sqClear')])].concat([].slice.call(root.querySelectorAll('.skrow')).map(function (r) { return [].slice.call(r.children); }), [[yt]]);
+    var cards = [].slice.call($('sres').children), grid = [];
+    for (var i = 0; i < cards.length; i += COLS_GRID) grid.push(cards.slice(i, i + COLS_GRID));
+    var right = [[].slice.call($('sfilt').children)].concat(grid);
+    left = left.filter(function (r) { return r.length; }); right = right.filter(function (r) { return r.length; });
+    return {rows: left.concat(right), left: left.length, kb: left.indexOf(left.filter(function (r) { return r[0].classList.contains('skey'); })[0])};
+  }
+  function focusAt() { var L = layout(), cur = document.querySelector('#search .focus'), r = -1, c = -1; L.rows.forEach(function (row, i) { var j = row.indexOf(cur); if (j >= 0) { r = i; c = j; } }); return {L: L, r: r, c: c, cur: cur}; }
+  function move(k) {
+    var w = focusAt(), L = w.L, rows = L.rows; if (w.r < 0) return false;
+    var inLeft = w.r < L.left;
+    if (k === 39 && inLeft && w.c === rows[w.r].length - 1) { if (rows.length > L.left) TV.rebuild(L.left, 0); return true; }
+    if (k === 37 && !inLeft && w.c === 0) { var back = Math.min(L.kb + 1, L.left - 1); TV.rebuild(back, rows[back].length - 1); return true; }
+    if (k !== 38 && k !== 40) return false;
+    var d = k === 38 ? -1 : 1, to = w.r + d;
+    if (inLeft ? (to < 0 || to >= L.left) : (to < L.left || to >= rows.length)) return true;   // up and down stay in their column
+    var x = centerX(w.cur), best = 0, gap = 1e9;
+    rows[to].forEach(function (e, i) { var g = Math.abs(centerX(e) - x); if (g < gap) { gap = g; best = i; } });
+    TV.rebuild(to, best);
     return true;
   }
-  function searchRows() {
-    return [[].concat($('sqClear').hidden ? [] : [$('sqClear')], [$('sxclose')])].concat([].slice.call(root.querySelectorAll('.skrow')).map(function (r) { return [].slice.call(r.children); }))
-      .concat([[yt], [].slice.call($('sres').children)]);
+  // the focused result's art behind the page, blurred and dimmed (two layers: the new one fades in over the old)
+  var bgs = [].slice.call(root.querySelectorAll('.sbgl')), front = 0, bgFor = '', bgTimer = 0;
+  function tint(it) {
+    clearTimeout(bgTimer);
+    bgTimer = setTimeout(function () {
+      if (!it || !it.blur || it.blur === bgFor) return;
+      bgFor = it.blur;
+      TV.blurredBg(it).then(function (k) {
+        if (bgFor !== it.blur) return;
+        var next = bgs[1 - front]; next.textContent = ''; next.appendChild(k); next.classList.add('on'); bgs[front].classList.remove('on'); front = 1 - front;
+      }, function () { /* no picture */ });
+    }, 200);
   }
 
   TV.addView('search', {
-    nav: searchRows,
+    nav: function () { var r = layout().rows; return r.length ? r : [[]]; },
     show: function () {
-      root.hidden = false; if (!$('sres').children.length) setQ(q); TV.rebuild(1, 0);     // start on the keyboard, not the close button
+      root.hidden = false; if (!$('sres').children.length) setQ(q); paintFilters(); TV.rebuild(Math.max(0, layout().kb), 0);     // start on the keyboard
       // a dictation often follows: the speech server reloads its model now (~5 s after a long idle), not after the sentence
       if (LOCAL && TV.onTV) fetch(K.STT_URL + '/warm', {method: 'POST', headers: {Authorization: 'Bearer ' + K.STT_TOKEN}}).catch(function () { /* server off: dictation will say so */ });
     },
@@ -267,14 +324,18 @@
     // Physical keyboard (desktop testing / USB keyboards). Backspace deletes while there's text, else it's Back.
     keydown: function (ev) {
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return false;
-      if (ev.keyCode === 38 || ev.keyCode === 40) return vertical(ev.keyCode === 38 ? -1 : 1);
+      if (ev.keyCode >= 37 && ev.keyCode <= 40) return move(ev.keyCode);
       if (ev.key && ev.key.length === 1 && /[\w ]/.test(ev.key)) type(ev.key.toLowerCase());
       else if (ev.keyCode === 8 && q) back1();
       else return false;
       return true;
     },
-    onFocus: function (e, pos) {
-      if (e.parentNode.id === 'sres') e.parentNode.style.transform = 'translateX(' + -TV.stripShift(e) + 'px)';
+    onFocus: function (e) {
+      if (e.parentNode.id !== 'sres') return;
+      // the grid scrolls up a row at a time once the focus goes past its second row
+      var i = [].indexOf.call(e.parentNode.children, e), row = Math.floor(i / COLS_GRID), h = e.offsetHeight + 30;
+      e.parentNode.style.transform = row > 1 ? 'translateY(-' + (row - 1) * h + 'px)' : '';
+      tint(e.item);
     }
   });
   // Voice search, the way YouTube gets it: appinfo.json's inAppSearchParams / inAppVoiceIntent tell webOS to hand the recognised words to

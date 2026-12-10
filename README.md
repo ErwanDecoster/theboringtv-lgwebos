@@ -73,7 +73,8 @@ tested on a 55UR8040). Works with the arrow keys, OK and Back, the Magic Remote 
   stream it in your country, a trailer, cast and "More like this".
 - **Watchlist ("À voir" in French), Continue watching:** both saved on the TV. Netflix and the other apps don't share their watch history, so without Trakt
   Continue watching lists the titles you opened from this home screen; with Trakt it follows Trakt's progress (see below). Hold OK on a card of Continue watching for its details page.
-- **Search across services:** an on-screen keyboard; each result shows where it's streaming.
+- **Search across services:** two columns: the field and a compact on-screen keyboard (with dictation) on the left, the results as a grid on the right with filters (All, Movies, TV shows,
+  On my services); each result shows where it's streaming, and the focused one's art tints the background. Before anything is typed: your recent searches and what is trending. Back closes it.
 - **Your apps:** checks a list of known apps (webOS won't list installed apps to non-system apps) and opens them; on a rooted TV the helper service lists every installed app.
 - **Settings:** country, recommendation languages (pick several), which services get rows, clock, theme, and more.
 - **Quick settings panel:** Wi-Fi, audio output, Bluetooth, volume, screensaver, inputs, picture and sound mode, brightness, screen off.
