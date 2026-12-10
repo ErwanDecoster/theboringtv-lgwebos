@@ -257,7 +257,11 @@
 
   TV.addView('search', {
     nav: searchRows,
-    show: function () { root.hidden = false; if (!$('sres').children.length) setQ(q); TV.rebuild(1, 0); }, // start on the keyboard, not the close button
+    show: function () {
+      root.hidden = false; if (!$('sres').children.length) setQ(q); TV.rebuild(1, 0);     // start on the keyboard, not the close button
+      // a dictation often follows: the speech server reloads its model now (~5 s after a long idle), not after the sentence
+      if (LOCAL && TV.onTV) fetch(K.STT_URL + '/warm', {method: 'POST', headers: {Authorization: 'Bearer ' + K.STT_TOKEN}}).catch(function () { /* server off: dictation will say so */ });
+    },
     hide: function () { root.hidden = true; if (dict) dictEnd('', ''); },
     back: function () { if (dict) return dictEnd('', ''); TV.closeView(); },
     // Physical keyboard (desktop testing / USB keyboards). Backspace deletes while there's text, else it's Back.
