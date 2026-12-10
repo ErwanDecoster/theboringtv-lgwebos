@@ -20,6 +20,8 @@
 .dmore h3, .dsaga h3 { font-size: 24px; font-weight: 500; margin-bottom: 18px; }
 /* A page with more than fits (a series' episodes, a saga's next films): "More like this" goes below the screen and the page moves up to show it;
    its shade moves down as much, so it stays put on screen */
+/* The page has the size of the screen: moved, it becomes what its shade (height 100%) is measured against, and with no size of its own the shade had none */
+.dpage { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .dpage, .dpage .dshade { transition: transform .3s cubic-bezier(.2,.8,.2,1); }
 .dpage.dtall.down { transform: translateY(-430px); }
 .dpage.dtall.down .dshade { transform: translateY(430px); }
