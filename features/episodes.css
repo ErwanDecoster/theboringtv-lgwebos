@@ -1,6 +1,8 @@
 /* episodes feature - see README "Feature files" */
 /* A series' details page: its episodes sit under the buttons, "More like this" goes below the screen and the page moves up to show it (PAGE_SHIFT in details.js) */
-.dpage { transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.dpage, .dpage .dshade { transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.dpage.dtv.down { transform: translateY(-430px); }
+.dpage.dtv.down .dshade { transform: translateY(430px); }   /* the shade stays put on screen while the page moves up */
 .dpage.dtv .dmore { top: 1060px; }
 .deps { position: absolute; left: 72px; right: 0; top: 630px; }
 .ehead { font-size: 24px; font-weight: 500; margin-bottom: 14px; height: 30px; white-space: nowrap; }

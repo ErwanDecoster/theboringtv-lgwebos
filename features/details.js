@@ -154,7 +154,6 @@
 
   // ---------- render ----------
   function btn(label, fn) { var b = TV.el('span', 'dbtn f', label); b.onok = fn; return b; }
-  var PAGE_SHIFT = 430;   // how far a series' page moves up to show "More like this" (see .dtv in details.css)
   function render(it, d, failed) { // d = what is known of the TMDB details (A and/or B, see above), or null while loading
     var meta = it.meta, extra = '';
     if (d) {
@@ -219,7 +218,7 @@
     box.querySelector('.dextra').textContent = extra;
     var sec = episodesOf(it);
     page.classList.toggle('dtv', !!sec);
-    page.style.transform = '';
+    page.classList.remove('down');
     if (sec) page.appendChild(sec);
     if (d) fill(it, d);
   }
@@ -300,7 +299,8 @@
       if (p.classList.contains('strip') || p.classList.contains('estrip')) p.style.transform = 'translateX(' + -TV.stripShift(e) + 'px)';
       if (e.onfocused) e.onfocused();
       // a series' page is taller than the screen (its episodes come before "More like this"): it moves up to show the row below
-      if (page.classList.contains('dtv')) page.style.transform = p.closest('.dmore') ? 'translateY(-' + PAGE_SHIFT + 'px)' : '';
+      // (its shade moves down as much, so it stays where it is on screen: see .dtv.down in episodes.css)
+      if (page.classList.contains('dtv')) page.classList.toggle('down', !!p.closest('.dmore'));
     },
     back: function () {
       var o = stack.length === 1 && origin;
