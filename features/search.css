@@ -10,7 +10,7 @@
 /* the right column: the filters and the title stay put; under them the grid scrolls inside its own clipped box (.sgw), whose padding leaves room for the
    focused card (scaled up, with its ring) so nothing of it is cut */
 .sright { position: absolute; left: 766px; right: 48px; top: 40px; bottom: 0; padding: 24px 24px 0; display: flex; flex-direction: column; }
-.sgw { flex: 1; min-height: 0; overflow: hidden; margin: 0 -24px; padding: 16px 24px 0; }
+.sgw { flex: 1; min-height: 0; overflow: hidden; margin: 0 -36px; padding: 32px 36px 0; }   /* room for the focused card: scaled 1.08 (4 % each side) plus its 7 px ring */
 #sfilt { white-space: nowrap; height: 62px; margin-bottom: 18px; }
 #sfilt .schip { margin-right: 12px; }
 .schip.sel { background: rgba(255,255,255,.3); box-shadow: inset 0 0 0 2px rgba(255,255,255,.6); }
