@@ -860,7 +860,7 @@
     }, function () { setText('qpic', 'Needs root'); setText('qsnd', 'Needs root'); });
     svc('getInputs').then(function (r) {
       $('qinputs').innerHTML = r.inputs.filter(function (i) { return i.connected || /hdmi/i.test(i.id); }).map(function (i) {
-        return '<span class="chip f' + (i.active ? ' sel' : '') + '" data-q="input" data-id="' + esc(i.id) + '">' + esc(i.label) + (i.connected ? '' : ' ·') + '</span>';
+        return '<span class="chip f' + (i.active ? ' sel' : '') + (i.connected ? '' : ' off') + '" data-q="input" data-id="' + esc(i.id) + '">' + esc(i.label) + '</span>';
       }).join('');
       if (view === 'quick') buildNav();
     }, function () { $('qinputs').innerHTML = '<span class="chip f" data-q="inputs">Inputs</span>'; if (view === 'quick') buildNav(); });
@@ -1038,15 +1038,11 @@
   function setBlur(src) { if (src && src !== lastBlur) { lastBlur = src; blurFader.show(src); } }
   // Swap backgrounds only once focus rests, so holding an arrow key doesn't decode/blur every card.
   var detailTimer = 0, blurTimer = 0;
-  // In the rows the tint changes with the row, not with each card: a background that changes colour at every press competes with the focus.
-  var tintRow = -1;
   function bgFor(it, scrolled) {
     clearTimeout(bgTimer);
-    if (!scrolled) tintRow = -1;
     bgTimer = setTimeout(function () {
-      if (scrolled) { if (pos.r !== tintRow || !lastBlur) { tintRow = pos.r; setBlur(it && it.blur); } }
-      else { var h = it && fullOk(it) ? it : heroItems[heroIdx]; if (h) setBg(h.bg, h.blur, h !== it); }
-    }, scrolled ? 600 : 170);
+      if (scrolled) setBlur(it && it.blur); else { var h = it && fullOk(it) ? it : heroItems[heroIdx]; if (h) setBg(h.bg, h.blur, h !== it); }
+    }, 170);
     clearTimeout(warmTimer); warmTimer = setTimeout(warm, 150);
     // the focused card's blurred art is what a details page will show first: ready within a moment of the focus, so OK finds it
     clearTimeout(blurTimer); if (it && it.blur) blurTimer = setTimeout(function () { bakeAhead(it.blur); }, 60);
@@ -1071,7 +1067,7 @@
     // That one is dimmed for the rows; lifted here, as the page has its own veil.
     if (baked[it.blur]) return baked[it.blur].then(function (c) {
       var k = document.createElement('canvas'), x = k.getContext('2d'); k.width = c.width; k.height = c.height;
-      if ('filter' in x) x.filter = 'brightness(1.5) saturate(1.1)';
+      if ('filter' in x) x.filter = 'brightness(2) saturate(1.8)';   // back to about the art's own colours (the rows' tint is muted: see bake)
       x.drawImage(c, 0, 0);
       return k;
     });

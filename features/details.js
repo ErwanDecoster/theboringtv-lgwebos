@@ -179,9 +179,9 @@
         }
       });
       if (!btns.children.length) {
-        btns.appendChild(TV.el('span', 'dnone', 'Not on your services'));
+        // said on the information line, not among the buttons (it read as a disabled one)
         var rb = names((here.rent || []).concat(here.buy || []));
-        extra = rb.length ? 'Rent or buy: ' + rb.join(', ') : 'No streaming info for ' + TV.C.REGION;
+        extra = rb.length ? ['Not on your services', 'Rent or buy: ' + rb.join(', ')] : ['No streaming info for ' + TV.C.REGION];
       }
       var tr = ((d.videos || {}).results || []).filter(function (v) { return v.site === 'YouTube' && v.type === 'Trailer'; })[0];
       if (tr) btns.appendChild(btn('Trailer', function () { TV.launch('youtube.leanback.v4', {contentTarget: 'https://www.youtube.com/tv?v=' + tr.key}); }));
@@ -215,7 +215,8 @@
       }
       btns.appendChild(sn); if (ni) btns.appendChild(ni);   // a title you saw is already out of the suggestions: "not interested" would add nothing
     }
-    box.querySelector('.dextra').textContent = extra;
+    var ex = box.querySelector('.dextra');   // one span per sentence: each is translated on its own
+    ex.innerHTML = (Array.isArray(extra) ? extra : extra ? [extra] : []).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('<span>  ·  </span>');
     var sec = episodesOf(it);
     var sg = sagaRow(it);
     page.classList.toggle('dtall', !!sec || !!(sg && sg.full));
@@ -283,6 +284,11 @@
     }
     return it.sagaBox;
   }
+  function leftShift(e) {
+    var strip = e.parentNode, last = strip.lastElementChild, end = last.offsetLeft + last.offsetWidth;
+    var room = (document.documentElement.clientWidth || 1920) - strip.parentNode.getBoundingClientRect().left - 72;
+    return Math.max(0, Math.min(e.offsetLeft, end - room));
+  }
   function navRows() {
     var strip = page.querySelector('.dmore .strip'), sec = page.querySelector('.deps'), saga = page.querySelector('.dsaga .strip');
     var rows = [[].slice.call(box.querySelectorAll('.dbtns .f'))].concat(sec && sec.rows ? sec.rows() : [], [saga ? [].slice.call(saga.children) : []], [strip ? [].slice.call(strip.children) : []]);
@@ -330,7 +336,8 @@
     hide: hide,
     onFocus: function (e, pos) {
       var p = e.parentNode;
-      if (p.classList.contains('strip') || p.classList.contains('estrip')) p.style.transform = 'translateX(' + -TV.stripShift(e) + 'px)';
+      // the rows of this page put the focused card on the left margin (centred, the one before it was cut at the edge of the screen)
+      if (p.classList.contains('strip') || p.classList.contains('estrip')) p.style.transform = 'translateX(' + -leftShift(e) + 'px)';
       if (e.onfocused) e.onfocused();
       // a series' page is taller than the screen (its episodes come before "More like this"): it moves up to show the row below
       // (its shade moves down as much, so it stays where it is on screen: see .dtall.down in details.css)

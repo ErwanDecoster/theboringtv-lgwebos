@@ -1,7 +1,7 @@
 /* Apple TV theme (Settings → Theme). Everything is scoped to body.theme-tvos, so the default look is untouched.
    Same rules as the rest of the app: no flex gap, and on focus only transforms and opacity change (no blurred shadow to repaint). */
 body.theme-tvos {
-  --t1: #fff; --t2: rgba(255,255,255,.66); --t3: rgba(255,255,255,.42);
+  --t1: #fff; --t2: rgba(255,255,255,.66); --t3: rgba(255,255,255,.55);
   --glass: rgba(34,34,38,.94);   /* nearly opaque: a backdrop blur costs too much on the TV's CPU */ --glass2: rgba(255,255,255,.12);
   background: #000; color: var(--t1);
   font-family: -apple-system, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Google Sans", Roboto, "LG Smart UI", Helvetica, Arial, sans-serif;
@@ -124,8 +124,9 @@ html:has(body.theme-tvos) { background: #000; }
 .theme-tvos #details { background: #000; }
 .theme-tvos #details .dshade { background:
   linear-gradient(180deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 180px),
-  linear-gradient(90deg, rgba(0,0,0,.88) 0%, rgba(0,0,0,.62) 50%, rgba(0,0,0,0) 78%),
-  linear-gradient(0deg, #000 24%, rgba(0,0,0,.6) 44%, rgba(0,0,0,0) 66%); }
+  linear-gradient(90deg, rgba(0,0,0,.88) 0%, rgba(0,0,0,.62) 50%, rgba(0,0,0,.2) 100%),
+  linear-gradient(0deg, #000 24%, rgba(0,0,0,.6) 44%, rgba(0,0,0,0) 66%),
+  linear-gradient(rgba(0,0,0,.25), rgba(0,0,0,.25)); }   /* a light veil over all of it: no bright patch left untouched on the right (OLED, evenings) */
 .theme-tvos .dsrc { font-size: 21px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--t2); }
 .theme-tvos .dbody h1 { font-size: 80px; font-weight: 800; letter-spacing: -.035em; line-height: 1; max-height: 164px; text-shadow: 0 2px 24px rgba(0,0,0,.35); }
 .theme-tvos .dmeta { font-size: 24px; font-weight: 600; color: var(--t2); }
@@ -134,6 +135,16 @@ html:has(body.theme-tvos) { background: #000; }
 .theme-tvos .dbtn { height: 64px; line-height: 64px; padding: 0 38px; border-radius: 32px; font-size: 25px; font-weight: 700; background: rgba(255,255,255,.22); color: #fff; }
 .theme-tvos .dbtn.focus { background: #fff; color: #000; transform: scale(1.08); }
 .theme-tvos .dnone, .theme-tvos .dextra { color: var(--t3); }
+/* one palette of greys (white at three strengths) and 22 px at least for the small lines, readable at 3 m (UI review, Dec 2026) */
+.theme-tvos .dcast, .theme-tvos .dextra, .theme-tvos .einfo { font-size: 22px; }
+.theme-tvos .einfo { height: 28px; }
+.theme-tvos .card .chip { font-size: 19px; }
+.theme-tvos .ename { color: var(--t1); font-size: 22px; }
+.theme-tvos .einfo, .theme-tvos .edim, .theme-tvos .etab i { color: var(--t3); }
+.theme-tvos .etab { background: rgba(255,255,255,.1); color: var(--t2); font-weight: 600; }
+.theme-tvos .etab.on { background: rgba(255,255,255,.3); color: var(--t1); }
+.theme-tvos .etab.focus { background: #fff; color: #000; }
+.theme-tvos .etab.focus i { color: rgba(0,0,0,.55); }
 .theme-tvos .dmore h3 { font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
 
 /* search */
