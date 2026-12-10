@@ -37,7 +37,7 @@
 
   // ---------- what the series has ----------
   // From TMDB's tv/<id>, kept 12 h for every profile: seasons [[number, episodes]], the last aired episode [s, e, date], the next one {s, e, air}, a runtime, a card.
-  var SHOWS = 'epShows.v1', shows = null, asking = {};
+  var SHOWS = 'epShows.v2', shows = null, asking = {};
   function showsMap() { if (!shows) { try { shows = JSON.parse(localStorage.getItem(SHOWS) || '{}'); } catch (e) { shows = {}; } } return shows; }
   function saveShows() {
     var m = showsMap(), ids = Object.keys(m);
@@ -52,6 +52,7 @@
       last: l ? [l.season_number, l.episode_number, l.air_date || ''] : null,
       next: n ? {s: n.season_number, e: n.episode_number, air: n.air_date || ''} : null,
       rt: (d.episode_run_time || [])[0] || (l && l.runtime) || 0,
+      ahead: (d.origin_country || []).some(function (c) { return AHEAD.indexOf(c) >= 0; }),
       card: {title: c.title, sub: String(c.sub || '').slice(0, 300), meta: c.meta, img: c.img, bg: c.bg, blur: c.blur}};
   }
   function known(id) { return showsMap()[id] || null; }
@@ -63,10 +64,13 @@
     }, function (err) { delete asking[id]; if (e) return e; throw err; });
     return asking[id];
   }
-  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  // TMDB dates an episode by its first broadcast at home: a Japanese series' episode of the 11th is on Crunchyroll here on the evening of the 10th. For the countries
+  // ahead of Europe, an episode counts as out from the day before its date.
+  var AHEAD = ['JP', 'KR', 'CN', 'TW', 'AU', 'NZ'];
+  function today(sh) { var d = new Date(Date.now() + (sh && sh.ahead ? DAY : 0)); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   // the last episode out: TMDB's, or its "next" once that date has passed (TMDB was asked before it aired)
   function lastOut(sh) {
-    if (sh.next && sh.next.air && sh.next.air <= today()) return [sh.next.s, sh.next.e, sh.next.air];
+    if (sh.next && sh.next.air && sh.next.air <= today(sh)) return [sh.next.s, sh.next.e, sh.next.air];
     return sh.last;
   }
   function count(sh, s) { for (var i = 0; i < sh.seasons.length; i++) if (sh.seasons[i][0] === s) return sh.seasons[i][1]; return 0; }
@@ -222,13 +226,11 @@
           '<div class="ename">' + esc(ep.name || '') + '</div>' +
           '<div class="einfo">' + esc([ep.rt ? ep.rt + ' min' : '', !out && ep.air ? dateText(ep.air) : ''].filter(Boolean).join('  ·  ')) + '</div>';
         c.onok = function () {
-          if (!out) return TV.toast('Not aired yet');
           var on = !has(id, s, ep.e); mark(it, [[s, ep.e]], on);
           TV.toast((on ? 'Seen: ' : 'Not seen: ') + label(s, ep.e));
         };
         c.onhold = function () {
-          if (!out) return TV.toast('Not aired yet');
-          mark(it, upTo(sh, s, ep.e), true);
+          mark(it, upTo(sh, s, ep.e).concat(out ? [] : [[s, ep.e]]), true);   // what TMDB says is not out yet but you saw (a date late for here) counts too
           TV.toast('Seen up to ' + label(s, ep.e));
         };
         var p = progress(id, sh);
@@ -266,6 +268,7 @@
     updates.push(onUpdate);
     box.done = function () { updates = updates.filter(function (f) { return f !== onUpdate; }); };
     show(id).then(paint, function () { head.innerHTML = '<span class="edim">Could not load the episodes</span>'; });
+    if (TV.episodes.fromTrakt) TV.episodes.fromTrakt(id);   // what Trakt knows of this series (trakt.js): redrawn when it brings something
     box.rows = function () { return [[].slice.call(tabs.children), [].slice.call(strip.querySelectorAll('.ecard'))]; };
     return box;
   }
@@ -282,8 +285,9 @@
   box.id = 'epseen'; box.hidden = true;
   document.body.appendChild(box);
   function ask(p) {   // p: watched.js's pending entry, plus ms (time in the app, or null when not known)
-    var id = String(p.tmdb.id);
-    return show(id).then(function (sh) {
+    var id = String(p.tmdb.id), fromTrakt = TV.episodes.fromTrakt ? TV.episodes.fromTrakt(id).catch(function () {}) : null;
+    return Promise.all([show(id), fromTrakt]).then(function (r) {
+      var sh = r[0];
       var pr = progress(id, sh);
       if (!pr.next) return false;                           // up to date: nothing to ask about
       var rt = sh.rt || 45, n = p.ms != null ? Math.floor(p.ms / 60000 / rt + 0.3) : 1;

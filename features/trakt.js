@@ -17,7 +17,7 @@
     return fetch('http://127.0.0.1:45621/trakt', {method: 'POST', body: JSON.stringify({method: method, path: path, body: body, token: token, clientId: K.TRAKT_ID})})
       .then(function (r) { return r.json(); }).then(function (r) {
         if (!r.returnValue) { var er = new Error(r.errorText || 'helper'); er.fromHelper = true; throw er; }
-        var j = null; try { j = r.text ? JSON.parse(r.text) : null; } catch (e) { /* not JSON */ }
+        var j = null; try { j = r.text ? JSON.parse(r.text) : null; } catch (e) { diag('unreadable ' + path.split('?')[0] + ' (' + (r.text || '').length + ' chars)'); }
         return {status: r.status, data: j, pages: +r.pages || 0};
       });
   }
@@ -112,6 +112,25 @@
   // History, "Recently finished", "Continue watching". Everything watched becomes a "seen" key (never suggested again). For the 15 most recent
   // series, Trakt's progress tells whether it is finished (a card in "Recently finished") or in the middle (a card in "Continue watching",
   // with its next episode); the movies you paused come from the playback list. (Trakt's own "Up Next" is not open to every app, so it is rebuilt from the progress.)
+  // Trakt's episodes of a series, for episodes.js. Its list of watched shows no longer details the episodes (seen in Dec 2026: 315 shows, none with
+  // its seasons): a show's progress does, so the 15 most recent series get theirs at each sync, and a series' page asks for its own when opened (episodesOf).
+  // tmdb id -> Trakt id, from the last sync: the progress call needs Trakt's id.
+  var traktIds = TV.store('traktIds') || {}, asked = {};
+  function importProgress(id, p, at) {
+    if (!TV.episodes || !p || !p.seasons) return 0;
+    var seasons = p.seasons.map(function (s) { return {number: s.number, episodes: (s.episodes || []).filter(function (e) { return e.completed; })}; });
+    var n = TV.episodes.importTrakt(id, seasons, Date.parse(p.last_watched_at) || at || 0);
+    if (n) diag('episodes of ' + id + ': ' + n + ' new');
+    return n;
+  }
+  // a series' page was opened: its episodes from Trakt (once every 10 minutes at most per series)
+  function episodesOf(id) {
+    var t = traktIds[id];
+    if (!tok || !t || Date.now() - (asked[id] || 0) < 600e3) return Promise.resolve(0);
+    asked[id] = Date.now();
+    return authed('GET', '/shows/' + t + '/progress/watched').then(function (p) { return importProgress(id, p, 0); }, function () { return 0; });
+  }
+  if (TV.episodes) TV.episodes.fromTrakt = episodesOf;
   function pull() {
     return Promise.all([getAll('/sync/watched/movies'), getAll('/sync/watched/shows')]).then(function (r) {
       var map = {}, found = [];
@@ -120,10 +139,12 @@
       r[1].forEach(function (x) {
         var id = tid(x.show); if (!id) return;
         var at = Date.parse(x.last_watched_at) || Date.now(); map['tv:' + id] = at; found.push({type: 'tv', id: id, trakt: x.show.ids.trakt, at: Date.parse(x.last_watched_at) || Date.parse(x.last_updated_at) || 0});
-        if (TV.episodes && x.seasons) TV.episodes.importTrakt(id, x.seasons, Date.parse(x.last_watched_at) || 0);   // the episodes, for episodes.js (added, never removed)
+        if (x.show.ids.trakt) traktIds[id] = x.show.ids.trakt;
       });
+      TV.store('traktIds', traktIds);
       var n = TV.seen.merge(map);
-      TV.store('traktSync', {at: Date.now(), count: Object.keys(map).length, eps: !!TV.episodes});   // eps: the episodes came in too
+      diag(r[0].length + ' movies, ' + r[1].length + ' shows');
+      TV.store('traktSync', {at: Date.now(), count: Object.keys(map).length, eps: TV.episodes ? 3 : 0});   // eps: the episodes came in too
       found.sort(function (a, b) { return b.at - a.at; });
       var listed = {}; TV.seen.list().forEach(function (x) { listed[x.tmdb.type + ':' + x.tmdb.id] = 1; });
       var finishedCards = [], continueCards = [], work2 = [];
@@ -134,6 +155,7 @@
         if (!e.trakt) return;
         work.push(authed('GET', '/shows/' + e.trakt + '/progress/watched').then(function (p) {
           if (!p || !(p.aired > 0)) return;
+          importProgress(e.id, p, e.at);
           if (p.completed >= p.aired) { if (listed['tv:' + e.id]) return; return card('tv', e.id, {seenAt: e.at}).then(function (c) { if (c) finishedCards.push(c); }); }
           var next = epLabel(p.next_episode);
           // dated by the later of "you last watched it" and "the next episode aired": an old unseen episode must not jump the queue, a new one must
@@ -239,13 +261,18 @@
     }, function () { TV.toast('Trakt: could not note it'); });
   };
 
+  // what a sync did, in the helper's log (/tmp/launcher-service.log): Trakt's answers are not visible anywhere else on the TV
+  var diags = [];
+  function diag(t) { diags.push(t); }
   function sync(quiet) {
+    diags = [];
     return flush().then(pull).then(function (n) {
       return syncWatchlist().then(function () { return n; }, function () { return n; });   // the watchlist is a nicety: its failure does not fail the sync
     }).then(function (n) {
       if (!quiet) TV.toast(n ? n + ' new titles from Trakt' : 'Trakt is up to date');
       msg = ''; if (TV.view() === 'trakt') paint();
-    }).catch(function (e) { if (!quiet) TV.toast('Trakt: sync failed'); msg = 'Sync failed (' + e.message + ')'; if (TV.view() === 'trakt') paint(); });
+      if (TV.onTV) TV.helper('/log', {perf: {trakt: diags}}).catch(function () {});
+    }).catch(function (e) { if (TV.onTV) TV.helper('/log', {perf: {trakt: diags.concat('failed: ' + e.message)}}).catch(function () {}); if (!quiet) TV.toast('Trakt: sync failed'); msg = 'Sync failed (' + e.message + ')'; if (TV.view() === 'trakt') paint(); });
   }
 
   // ---------- connect (device code) ----------
@@ -326,5 +353,5 @@
   // (not while a details page or another screen is open: a restart that lands on a details page needs the connection for itself)
   function startSync() { if (TV.view() === 'home') sync(true); else setTimeout(startSync, 5000); }
   // also at once when the last sync is from before episodes.js: until then a series' page knows none of the episodes Trakt has
-  if (configured && tok && (!last0 || Date.now() - last0.at > SYNC_EVERY || (TV.episodes && !last0.eps))) setTimeout(startSync, 8000);
+  if (configured && tok && (!last0 || Date.now() - last0.at > SYNC_EVERY || (TV.episodes && last0.eps !== 3))) setTimeout(startSync, 8000);
 })();
