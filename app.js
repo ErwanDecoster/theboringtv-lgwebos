@@ -476,6 +476,9 @@
       E.cards().forEach(function (c) { var k = skey(c), t = byKey[k]; byKey[k] = t ? Object.assign({}, t, {cap: c.cap, cont: true, at: Math.max(t.at || 0, c.at || 0)}) : c; });
       Object.keys(byKey).forEach(function (k) { if (E.upToDate(k)) delete byKey[k]; });
     }
+    // the next film of a saga you are going through (features/sagas.js)
+    var G = window.TV && window.TV.sagas;
+    if (G) G.cards().forEach(function (c) { var k = skey(c); if (!byKey[k] && !mine(c)) byKey[k] = c; });
     Object.keys(byKey).forEach(function (k) { if (!(dismissed[k] && (byKey[k].at || 0) <= dismissed[k])) out.push(byKey[k]); });
     out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
     return out.slice(0, 20);

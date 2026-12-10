@@ -112,6 +112,7 @@
     [/^✓ (S\d+ E\d+) only$/, function (m) { return '✓ Seulement ' + m[1]; }],
     [/^✓ (S\d+ E\d+(?: → (?:S\d+ )?E\d+)?)$/, function (m) { return '✓ ' + m[1]; }],
     [/^▶ Watch (S\d+ E\d+) on (.+)$/, function (m) { return '▶ Regarder ' + m[1] + ' sur ' + m[2]; }],
+    [/^Next in the saga  ·  (.+)$/, function (m) { return 'Suite de la saga  ·  ' + m[1]; }],
     [/^New episode  ·  (.+)$/, function (m) { return 'Nouvel épisode  ·  ' + m[1]; }],
     [/^Seen: (.+)$/, function (m) { return 'Vu : ' + m[1]; }],
     [/^Not seen: (.+)$/, function (m) { return 'Pas vu : ' + m[1]; }],
