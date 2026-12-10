@@ -116,6 +116,7 @@
     [/^New episode  ·  (.+)$/, function (m) { return 'Nouvel épisode  ·  ' + m[1]; }],
     [/^Seen: (.+)$/, function (m) { return 'Vu : ' + m[1]; }],
     [/^Not seen: (.+)$/, function (m) { return 'Pas vu : ' + m[1]; }],
+    [/^Not seen from (.+)$/, function (m) { return 'Pas vu à partir de ' + m[1]; }],
     [/^Seen up to (.+)$/, function (m) { return 'Vu jusqu’à ' + m[1]; }],
     [/^Watched for (.+) in (.+)$/, function (m) { return 'Regardé ' + m[1] + ' dans ' + (m[2] === 'the app' ? 'l’application' : m[2]); }],
     [/^(\d+) titles imported as seen$/, function (m) { return m[1] + ' titres importés comme vus'; }],

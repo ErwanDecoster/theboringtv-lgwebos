@@ -148,6 +148,12 @@
     setMany(id, list, on);
     syncSeen(id, it);
   }
+  // every episode seen from (s, e) on, later seasons included
+  function seenFrom(id, s, e) {
+    var r = eps[id], list = [];
+    if (r) Object.keys(r.s).forEach(function (k) { var n = +k, str = r.s[k]; for (var x = 1; x <= str.length; x++) if (str.charAt(x - 1) === '1' && (n > s || (n === s && x >= e))) list.push([n, x]); });
+    return list;
+  }
   // every aired episode up to (s, e), earlier seasons included
   function upTo(sh, s, e) {
     var list = [];
@@ -229,7 +235,12 @@
           var on = !has(id, s, ep.e); mark(it, [[s, ep.e]], on);
           TV.toast((on ? 'Seen: ' : 'Not seen: ') + label(s, ep.e));
         };
+        // held: on an episode not seen, everything up to it is seen; on one seen, it and everything after it are not (you are back just before it)
         c.onhold = function () {
+          if (has(id, s, ep.e)) {
+            mark(it, seenFrom(id, s, ep.e), false);
+            return TV.toast('Not seen from ' + label(s, ep.e));
+          }
           mark(it, upTo(sh, s, ep.e).concat(out ? [] : [[s, ep.e]]), true);   // what TMDB says is not out yet but you saw (a date late for here) counts too
           TV.toast('Seen up to ' + label(s, ep.e));
         };
