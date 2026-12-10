@@ -58,11 +58,8 @@ html:has(body.theme-tvos) { background: #000; }
 .theme-tvos .card .ttl { z-index: 2; left: 20px; right: 20px; bottom: 17px; font-size: 26px; font-weight: 700; letter-spacing: -.02em; text-shadow: none; }
 .theme-tvos .card .chip { z-index: 2; top: 12px; left: 12px; background: rgba(255,255,255,.24); padding: 4px 12px; border-radius: 10px; font-size: 15px; font-weight: 600; }
 .theme-tvos .card .cap { margin-top: 19px; font-size: 22px; font-weight: 500; color: var(--t2); }
-/* the sheen that catches the light on the focused tile (opacity only) */
-/* (these pseudo-elements only exist on the focused tile: ~100 permanent ones cost layout and layers on a weak CPU) */
+/* no sheen on the focused tile any more (Dec 2026): tvOS's moves with the thumb on the remote, a fixed one only washed the logos out and repeated the ring */
 @keyframes tvfade { from { opacity: 0; } to { opacity: 1; } }
-.theme-tvos .focus .pic::after, .theme-tvos .focus .disc::after { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(125deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,.08) 38%, rgba(255,255,255,0) 60%); animation: tvfade .2s; }
 /* the lift: scale up, and a soft shadow under the tile that only fades in */
 .theme-tvos .focus.card::after, .theme-tvos .focus.app::after { content: ''; position: absolute; left: 8%; right: 8%; z-index: -1; animation: tvfade .2s;
   background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.75), rgba(0,0,0,0) 70%); }
