@@ -52,6 +52,10 @@ tested on a 55UR8040). Works with the arrow keys, OK and Back, the Magic Remote 
 - **Search:** AZERTY / QWERTY / ABC keyboard, a clear button, and **voice dictation** with the TV's own microphone (see below).
 - **A real "seen" list:** mark titles as seen or "not interested", get asked "Seen it?" after you come back from a streaming app, optional **Trakt** sync, and an import of the
   history you download from a streaming service. Seen titles are never suggested again (see [Watch history](#watch-history-seen-trakt-import)).
+- **Series, episode by episode:** a series' page lists its seasons and episodes, its Watch buttons name the next one, the question after an app names the episodes you
+  probably watched (from how long the app stayed in front), and Continue watching brings a series back when a new episode airs (see [Series, episode by episode](#series-episode-by-episode)).
+- **Next in the saga:** finish a film of a saga (the Marvel Cinematic Universe as a whole, or any TMDB collection) and the next one waits in Continue watching; a film's page shows the films after it.
+- **More deep links:** Disney+ (films), Canal+ and Apple TV open the title, with the ids of LG's own catalog (see [Deep links](#deep-links)).
 - **Sharp pictures, or none:** a picture that fills the screen must be at least 2560 px wide, otherwise the title only appears as a card (see [Pictures](#pictures-sharp-or-none)).
   The featured title goes straight to TMDB's full-size file, the details page fades from a blurred copy to the sharp picture, and it starts loading while you rest on a card.
 - **A calmer first view:** the hero is the title, one line (year, type, rating), the synopsis and one button ("View details", which is what OK really does); no pagination dots, no "because you
@@ -274,6 +278,8 @@ With the helper service running (rooted TV), the page gets what a normal app can
 which the page reaches over the TV's loopback (`127.0.0.1:45621`, host and origin checked):
 - **Your apps** shows every installed app with its real icon, not the list in `config.js`; **HDMI inputs** carry the name of what is plugged in (from `eim/getAllInputStatus`).
 - **Uninstall and LG Home** (Apps tab, see Features): `POST /uninstall {id}` and `POST /lghome`. The first only accepts apps the TV lists as removable and that are not in the helper's protected list (`KEEP_APPS`); the second launches LG's home and tells the foreground watcher to leave it alone for 90 s.
+- **LG's catalog** (`POST /catalog {query}`) for the deep links, and **time in front** (`POST /foreground {app, since}` → `{ms, known}`) for the question after an app: the periods each app was
+  in front are written to `foreground.json` next to the service when the app in front changes (a period still open at start ended when the TV went to standby, i.e. at boot).
 - **Quick settings** gets picture mode, sound mode, brightness, a row of inputs and **Screen off**, which keeps audio playing; any remote key turns the screen back on.
 - Upstream's `service/service.js` (port 45620) is a second, separate helper. It does the deep-link id lookups (Prime Video, JioHotstar; without it those titles open the app's home)
   and `tools/tv` below talks to it for picture, sound and screen commands. Packaging and installing it is described in upstream's README.
@@ -350,20 +356,43 @@ watched, and on the TV a web app cannot see inside them. The only things TV Home
 So without Trakt "Continue watching" is only the list of titles you *opened* here (it says nothing about how far you watched), and the "seen" list is built from three sources:
 
 1. **You say so.** On a title's details page: **Mark as seen** or **Not interested**. Both keep the title out of "Picked for you" and "New on your services";
-   "Not interested" also hides it from the other rows. Titles you marked appear in the **Recently finished** row (open one to undo) and leave "Continue watching".
-2. **The app asks.** After you open a title, leave for the streaming app and come back at least 15 minutes later (within 24 hours), a "Seen it?" page asks:
-   *Yes, I saw it*, *Not finished*, *Not interested*, *Ask me later*. Turn it off in Settings → "Ask if I watched a title". Quick returns (under 15 minutes) are
-   assumed to mean you did not watch it.
+   "Not interested" also hides it from the other rows. It is not offered for a title in Continue watching (you chose it). Titles you marked appear in the **Recently finished** row (open one to undo) and leave "Continue watching".
+2. **The app asks.** After you open a title and come back (within 24 hours), a "Seen it?" page asks: *Yes, I saw it*, *Not finished*, *Ask me later*
+   (and *Not interested* for a title that is not in Continue watching). For a series, the question names episodes instead (see below). Turn it off in Settings → "Ask if I watched a title".
+   On a rooted TV the helper service knows how long the streaming app stayed **in front** (`POST /foreground`): under 10 minutes there, nothing is asked. Without it, a return within
+   15 minutes is taken to mean you did not watch it.
 3. **Trakt** and **an import**, below.
 
 **How suggestions use it.** "Picked for you" starts from up to 8 titles: the 4 most recent you marked as seen (they weigh the most, like the watchlist), then
 what you opened and what is on your watchlist. For each, TMDB lists the titles people who liked it liked; they are scored, and only those included in one of
 *your* services' subscriptions are kept. Nothing seen, opened, saved or marked "not interested" is suggested. With no history it falls back to the best-rated titles on your services.
 
+### Series, episode by episode
+`features/episodes.js`. What you saw is kept per profile, episode by episode; TMDB gives the seasons, the episodes and their air dates (kept 12 hours).
+- **A series' page** has, under its buttons, a line saying where you are ("Next episode S2 E5 · 14 / 18 seen", "Up to date · S3 E1 Friday 12 December"), the season tabs (✓ for a season seen, its date
+  for one not out) and the episodes of the chosen season (still, name, length). **OK** on an episode marks it seen or not. **Hold OK** on one you have not seen: everything up to it is seen,
+  earlier seasons included (the quick way to catch up with a series started elsewhere); held on one you have seen: it and everything after it are not. The **Watch** buttons name the next episode
+  ("Watch S2 E5 on Netflix"). **Seen** means every aired episode is seen; pressing it marks them all (pressed again, none).
+- **Back from an app**, for a series: "What did you watch?" with the episodes that fit in the time the app stayed in front (an episode counts from about 70 % of its length): one OK in the usual case
+  ("✓ S2 E5 → E6"), or *only the first*, *Another episode* (the series' page, on its episodes), *Not finished*, *Ask me later*. The helper keeps the periods each app was in front on the TV's
+  flash (`foreground.json`), so the answer survives the restart at standby.
+- **Continue watching** shows the episode waiting ("Next episode · S2 E5"). A series you are up to date with leaves the row; when its next episode airs it comes back first ("New episode · S2 E6").
+  A series untouched for 60 days stays out.
+- **Air dates:** TMDB dates an episode by its first broadcast at home. For series from Japan, Korea, China, Taiwan, Australia and New Zealand an episode counts as out the day before its date
+  (an anime of the 11th is on Crunchyroll here on the evening of the 10th). Any episode can be marked, even one TMDB says is not out.
+
+### Next in the saga
+`features/sagas.js`. When you mark a film as seen, the first film after it in its saga that you have neither seen nor turned down goes to Continue watching ("Next in the saga · …"); one card per saga,
+replaced by the next one when you see it. A film's page has a **Next in the saga** row above "More like this" (the films after it, in order). The order is the **release order**:
+- the **Marvel Cinematic Universe** as a whole: TMDB's keyword 180547, feature films only (`with_runtime.gte=60`, no documentaries, at least 10 votes: this leaves out the one-shots, the making-ofs and a podcast);
+- any other film: its **TMDB collection** (John Wick, Harry Potter…).
+
 ### Trakt (optional)
 [Trakt](https://trakt.tv) is a free watch-history service with an open API. Connected, TV Home pulls what you watched there (movies, and series of which you
-watched at least one episode) so it is never suggested again, and sends what you mark as seen. Marking a **series** as seen counts as having watched all of it: Trakt records every episode
-(unmarking removes them all). To mark only some episodes, do it on Trakt.
+watched at least one episode) so it is never suggested again, and sends what you mark as seen. **Series go episode by episode** both ways: each episode you mark or unmark here is sent
+(`/sync/history` with its season and number), and Trakt's episodes come in. Trakt's list of watched shows no longer details the episodes (seen in December 2026: 315 shows, none with its seasons), so they come
+from each show's progress (`/shows/<id>/progress/watched`): for the 15 most recently watched at each sync, and for a series when its page or the question after an app opens (at most every 10 minutes).
+Episodes from Trakt are only added, never removed here.
 The other way round, from Trakt:
 - **Recently finished** gets a card for each of the 12 newest titles you finished there (a movie, or a series whose aired episodes are all watched, checked with Trakt's progress).
 - **Continue watching** is one list, **newest first**, from two sources. Trakt gives the series you are in the middle of (among your 15 most recently watched, with the next episode, e.g. "Next episode · S2 E5") and the movies
@@ -380,12 +409,13 @@ The other way round, from Trakt:
 1. Create an application at https://trakt.tv/oauth/applications and put its **Client ID** in `keys.js` as `TRAKT_ID` (see `keys.example.js`). Without it, Settings → Trakt only shows these steps.
    No secret is needed: Trakt no longer issues one to new apps (sign-in is by code); an older app's `TRAKT_SECRET` is still used if you set it. The sign-in never redirects anywhere, but the form wants a
    redirect URI: Trakt's development apps only accept `http://localhost`. Leave "JavaScript origins" empty: on the TV the page has no web address, so Trakt's CORS rules would refuse it; on a rooted TV the helper service (`tools/tv-service`, route `/trakt`, only `api.trakt.tv`
-   paths under `/oauth`, `/sync` and `/users`) makes the calls for the page, and the client ID and token travel with each request and are not stored there. Without the helper, or in a browser, the page calls Trakt directly,
+   paths under `/oauth`, `/sync`, `/users`, `/shows` and `/scrobble`) makes the calls for the page, and the client ID and token travel with each request and are not stored there. Without the helper, or in a browser, the page calls Trakt directly,
    which only works for a web address listed in the app's JavaScript origins.
 2. Settings → Trakt → Connect: the TV shows a code; enter it at trakt.tv/activate from your phone. The page connects by itself.
    **Profiles:** the Client ID belongs to the app, so one is enough for the whole household. Each TV Home profile signs in to its own Trakt account (or none), and keeps
    its own seen list, watchlist and Continue watching. Switch profile, then Settings → Trakt, to connect the next one. Deleting a profile forgets its Trakt connection on the TV (not on Trakt).
-3. It syncs at most every 6 hours at start-up, and on demand with "Sync now". If Trakt cannot be reached when you mark a movie, the change waits and is sent at the next sync.
+3. It syncs at most every 6 hours at start-up (and at once after an update that changes what a sync brings in), and on demand with "Sync now". Each sync writes a line to the helper's log
+   (`/tmp/launcher-service.log`, "perf {"trakt": …}": movies, shows, episodes brought in). If Trakt cannot be reached when you mark a movie, the change waits and is sent at the next sync.
 
 Trakt's own "scrobbling" (detecting what plays) is not used: it needs the player to cooperate, and the native TV apps do not.
 
@@ -481,21 +511,33 @@ The helper opens TV Home at power-on with `{wake: true}` as launch parameters, a
 "Watch on …" opens the exact title, using the link format each app accepts (Prime's and JioHotstar's were captured
 from LG's own voice search):
 
-| Service | Id source | Link sent as `contentTarget` |
-|---|---|---|
-| Netflix | Wikidata (P1874) | `m=https://www.netflix.com/title/<id>&source_type=4` |
-| Prime Video | Prime's search page, via the service (rooted TV) | the Amazon title id, `amzn1.dv.gti.…` |
-| JioHotstar (not in the default service list: add it to `config.js`) | JustWatch, matched by TMDB id, then Wikidata (P11049) | `https://livingroom.hotstar.com/<id>` |
-| YouTube | the video id | `https://www.youtube.com/tv?v=<id>` |
+| Service | Id source | Link sent as `contentTarget` | Result (LG C4, France, Dec 2026) |
+|---|---|---|---|
+| Netflix | Wikidata (P1874) | `m=https://www.netflix.com/title/<id>&source_type=4` | the title |
+| Prime Video | Prime's search page, via the service (rooted TV) | the Amazon title id, `amzn1.dv.gti.…` | the title |
+| Disney+ | LG's catalog | `page=play&id=<uuid>&distributionPartner=lg` (films) | **plays** the film |
+| Canal+ | LG's catalog | `https://www.canalplus.com/series/<slug>/h/<id>` | the title's page |
+| Apple TV | LG's catalog | `umc.cmr.…` (shows), `https://tv.apple.com/fr/movie/<slug>/umc.cmc.…` (films) | the show (seen once, no subscription) |
+| JioHotstar (not in the default service list: add it to `config.js`) | JustWatch, matched by TMDB id, then Wikidata (P11049) | `https://livingroom.hotstar.com/<id>` | the title |
+| YouTube | the video id | `https://www.youtube.com/tv?v=<id>` | the video |
 
-Ids are cached on the TV. If a lookup finds nothing or takes too long, the app just opens normally.
+**LG's catalog** is the one behind the TV's own search (`luna://com.webos.service.nlpmanager/search`, categories `movie,tvshow`): each result carries an `itemId` such as
+`MasterSet_FR|CANALPLUS_<the app's own link>`. The helper service runs that search (`POST /catalog {query}`, ~0.3 s) and TV Home keeps the title of the right provider and kind (film or series) that is the
+same one: the same name, else released the same year (give or take one) sharing the most words of 4+ letters (Disney+ says "Marvel Studios' Capitaine America : Le Soldat de l'hiver"), else the only
+one of that exact year with the same numbers (Disney+ uses Quebec titles: "Sens dessus dessous 2" for "Vice-versa 2").
+
+What did not work: Disney+ **series** (`page=browse&id=entity-…`, the only link the catalog has for them) end on an error after the profile choice, with or without the season, and the catalog has no
+episode links, so a Disney+ series opens the app. **Crunchyroll** has no deep link here: LG's catalog lists none of its titles (Frieren, One Piece, Solo Leveling…), its `appinfo.json` declares no
+deep-link parameters and its start page is encrypted. TF1+ was not tried.
+
+Ids are cached on the TV (`deepIds`, the key carries a version so a change of method asks again). If a lookup finds nothing or takes more than 2.5 s, the app just opens normally.
 
 
 ## Limits
 - Without root it's an app, not the system launcher: the Home button opens LG's home.
 - With Option 1, LG's home still flashes for a moment on Back and on wake, and the boot behaviour is a trade-off (boot profiles).
 - webOS still shows a short splash (TV Home's own dark one) when it has to start TV Home from scratch.
-- Deep links need each service's own title id, so a title opens the app's home when no id is found (Prime Video and JioHotstar lookups also need upstream's `service/` running).
+- Deep links need each service's own title id, so a title opens the app's home when no id is found (Prime Video and JioHotstar lookups also need upstream's `service/` running; Disney+, Canal+ and Apple TV need the helper service). Crunchyroll and Disney+ series always open the app's home.
 - The Prime Video lookup reads Prime's public search page, so it can break whenever Amazon changes that page.
 - The app can't read LG Channels' channel list or Netflix/Hotstar watch history.
 - The page is rendered at 1920x1080 (the TV scales it to 4K): sharp 4K files help, but the interface itself is not drawn in 4K.
@@ -534,6 +576,11 @@ Each feature lives in `features/<name>.js` + `features/<name>.css` and only talk
 | `TV.fullOk(item)`, `TV.fullBg(item)`, `TV.noteBackdrops(item, backdrops)`, `TV.blurredBg(item)` | Full-screen pictures: does the title have a sharp one (see Pictures), its URL (or `''`), record TMDB's backdrop list for it, a `<canvas>` of its blurred art for a page that has no sharp picture. |
 | `TV.refineBest(list, quiet?)` | Learn the best picture of titles from TMDB (cached 30 days); `quiet`: through the home refresh's queue, nobody is waiting. |
 | `TV.prefetchDetails(item)` | Fetch a title's details and its decoded picture ahead (what the details page uses when a card rests). |
+| `TV.helper(path, body?)` | Call the helper service (rooted TV): GET without a body, POST with one; resolves with its JSON. |
+| `TV.episodes` | Set by `episodes.js`: `cards()` and `upToDate(key)` (used by Continue watching), `section(it, changed)` (the episodes part of a series' page), `nextLabel(it)`, `complete(it)`, `ask(pending)` (the question after an app), `importTrakt(id, seasons, at)`, `onChange(fn(id, [[s, e]], on))`, `fromTrakt(id)` (set by `trakt.js`). |
+| `TV.sagas` | Set by `sagas.js`: `cards()` (Continue watching), `following(id)` (the films after a film in its saga). |
+| `TV.setColumn(r, c)` | Where focus lands when it moves into row `r` from another row. |
+| Element properties | `onok` (OK), `onhold` (OK held 550 ms; OK alone on release), `onfocused` (called by the details page when it gets the focus). |
 | `TV.heroItems()`, `TV.view()`, `TV.idleSince()`, `TV.setBg(url)`, `TV.S`, `TV.C`, `TV.LANGS`, `TV.IMG` | State. |
 | `window.TV_PROFILE = {prefix, name, color, extraQ, hideApps}` | Set by `profiles.js` before `app.js` runs: storage prefix, avatar, extra TMDB discover query (e.g. kids certification), app ids to hide. |
 | `tvready` event on `window` | Fired once `window.TV` exists (for `profiles.js`, which loads first). |
