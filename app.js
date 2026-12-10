@@ -937,7 +937,7 @@
         c.width = BAKE_W; c.height = BAKE_H;
         var pad = 10, W = BAKE_W + pad * 2, H = BAKE_H + pad * 2;                 // draw larger than the canvas so the blur has no pale edge
         var k = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
-        if ('filter' in x) x.filter = 'blur(4px) saturate(.45) brightness(.4)';   // a muted tint, not the poster's colours: the colour on screen is the cards' (UI review, Dec 2026)
+        if ('filter' in x) x.filter = 'blur(4px) saturate(.8) brightness(.6)';   // a muted tint, not the poster's colours: the colour on screen is the cards' (UI review, Dec 2026)
         x.drawImage(im, (BAKE_W - w) / 2, (BAKE_H - h) / 2, w, h);
         resolve(c);
       };
@@ -1067,7 +1067,7 @@
     // That one is dimmed for the rows; lifted here, as the page has its own veil.
     if (baked[it.blur]) return baked[it.blur].then(function (c) {
       var k = document.createElement('canvas'), x = k.getContext('2d'); k.width = c.width; k.height = c.height;
-      if ('filter' in x) x.filter = 'brightness(2) saturate(1.8)';   // back to about the art's own colours (the rows' tint is muted: see bake)
+      if ('filter' in x) x.filter = 'brightness(1.4) saturate(1.2)';   // back to about the art's own colours (the rows' tint is muted: see bake)
       x.drawImage(c, 0, 0);
       return k;
     });
