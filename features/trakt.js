@@ -117,7 +117,11 @@
       var map = {}, found = [];
       // a title Trakt gives no date for goes last in "Continue watching": it must never be dated "now", which would put it first at every sync
       r[0].forEach(function (x) { var id = tid(x.movie); if (id) { var at = Date.parse(x.last_watched_at) || Date.now(); map['movie:' + id] = at; found.push({type: 'movie', id: id, at: Date.parse(x.last_watched_at) || Date.parse(x.last_updated_at) || 0}); } });
-      r[1].forEach(function (x) { var id = tid(x.show); if (id) { var at = Date.parse(x.last_watched_at) || Date.now(); map['tv:' + id] = at; found.push({type: 'tv', id: id, trakt: x.show.ids.trakt, at: Date.parse(x.last_watched_at) || Date.parse(x.last_updated_at) || 0}); } });
+      r[1].forEach(function (x) {
+        var id = tid(x.show); if (!id) return;
+        var at = Date.parse(x.last_watched_at) || Date.now(); map['tv:' + id] = at; found.push({type: 'tv', id: id, trakt: x.show.ids.trakt, at: Date.parse(x.last_watched_at) || Date.parse(x.last_updated_at) || 0});
+        if (TV.episodes && x.seasons) TV.episodes.importTrakt(id, x.seasons, Date.parse(x.last_watched_at) || 0);   // the episodes, for episodes.js (added, never removed)
+      });
       var n = TV.seen.merge(map);
       TV.store('traktSync', {at: Date.now(), count: Object.keys(map).length});
       found.sort(function (a, b) { return b.at - a.at; });
@@ -164,6 +168,12 @@
   function out(list) { return list ? TV.store('traktOut', list) : (TV.store('traktOut') || []); }
   function send(op) {
     var path = op.on ? '/sync/history' : '/sync/history/remove', m = {ids: {tmdb: op.id}}, body = {};
+    if (op.eps) {   // episodes of a series ([[season, episode]...]), from episodes.js
+      var bySeason = {};
+      op.eps.forEach(function (x) { var e = {number: x[1]}; if (op.on) e.watched_at = iso(op.at); (bySeason[x[0]] = bySeason[x[0]] || []).push(e); });
+      m.seasons = Object.keys(bySeason).map(function (s) { return {number: +s, episodes: bySeason[s]}; });
+      return authed('POST', path, {shows: [m]});
+    }
     if (op.on) m.watched_at = iso(op.at);
     body[op.type === 'tv' ? 'shows' : 'movies'] = [m];   // outbox entries from before series were sent have no type: they are movies
     return authed('POST', path, body);
@@ -172,10 +182,14 @@
     var q = out(), left = [];
     return q.reduce(function (p, op) { return p.then(function () { return send(op); }).catch(function () { left.push(op); }); }, Promise.resolve()).then(function () { out(left); });
   }
+  function sendOrKeep(op) { send(op).catch(function () { out(out().concat([op])); TV.toast('Trakt: will retry later'); }); }
   TV.seen.onChange(function (it, on) {
     if (!tok) return;
-    var op = {type: it.tmdb.type, id: it.tmdb.id, on: on, at: Date.now()};
-    send(op).catch(function () { out(out().concat([op])); TV.toast('Trakt: will retry later'); });
+    if (it.tmdb.type === 'tv' && TV.episodes) return;     // a series goes episode by episode (below): episodes.js turns "Mark as seen" into its aired episodes
+    sendOrKeep({type: it.tmdb.type, id: it.tmdb.id, on: on, at: Date.now()});
+  });
+  if (TV.episodes) TV.episodes.onChange(function (id, list, on) {
+    if (tok) sendOrKeep({type: 'tv', id: +id, eps: list, on: on, at: Date.now()});
   });
 
   // Watchlist ("À voir"), both ways. `traktWl` holds the keys both sides agreed on at the last sync: a title new on one side is added to the other,

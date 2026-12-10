@@ -429,12 +429,50 @@ function openTvHome () {
 }
 
 function watchForeground () {
-	if (homeIsTvHome()) return;         // the substitution already makes LG's home id open TV Home
+	var sendHome = !homeIsTvHome();     // with the substitution, LG's home id already opens TV Home
 	followLuna(APPMGR + 'getForegroundAppInfo', {subscribe: true}, function (msg) {
 		var m = /"appId"\s*:\s*"([^"]*)"/.exec(msg);
-		if (m && m[1] === HOME_APP && Date.now() > lgHomeUntil) openTvHome();
+		if (!m) return;
+		fgApp(m[1]);
+		if (sendHome && m[1] === HOME_APP && Date.now() > lgHomeUntil) openTvHome();
 	});
 	log('foreground: following the foreground app');
+}
+
+// ---------- time spent in each app ----------
+// TV Home asks how long a streaming app stayed in front after it opened a series from there, to guess how many episodes you watched. The periods each app was in front
+// are kept on the TV's flash (FG_FILE), written only when the app in front changes: the TV restarts at every standby, and the question comes after that.
+// A period still open when this service starts ended when the TV went to standby, which is when it booted again (os.uptime); a restart of this service alone keeps it.
+var FG_FILE = __dirname + '/foreground.json', FG_KEEP_MS = 3 * 864e5;
+var fg = {since: Date.now(), open: null, done: []};      // since: when the periods start being known; open: {app, from}; done: [[app, from, to]]
+(function loadFg () {
+	try {
+		var f = JSON.parse(fs.readFileSync(FG_FILE, 'utf8'));
+		if (f && Array.isArray(f.done)) fg = {since: +f.since || Date.now(), open: f.open || null, done: f.done};
+	} catch (e) { /* first start, or an unreadable file: start afresh */ }
+	var boot = Date.now() - os.uptime() * 1000;
+	if (fg.open && fg.open.from < boot) { fg.done.push([fg.open.app, fg.open.from, boot]); fg.open = null; }
+})();
+function saveFg () {
+	var old = Date.now() - FG_KEEP_MS;
+	fg.done = fg.done.filter(function (d) { return d[2] > old; }).slice(-60);
+	try { fs.writeFileSync(FG_FILE, JSON.stringify(fg)); } catch (e) { /* not known next time: TV Home then just asks */ }
+}
+function fgApp (app) {
+	if (fg.open && fg.open.app === app) return;
+	var now = Date.now();
+	if (fg.open) fg.done.push([fg.open.app, fg.open.from, now]);
+	fg.open = app ? {app: app, from: now} : null;
+	saveFg();
+}
+function fgStandby () { if (fg.open) { fg.done.push([fg.open.app, fg.open.from, Date.now()]); fg.open = null; saveFg(); } }
+// {app, since} -> {ms: time that app was in front since then, known: whether the periods cover all that time}
+function fgTime (p) {
+	var app = String(p.app || ''), since = +p.since || 0, now = Date.now(), ms = 0;
+	fg.done.concat(fg.open ? [[fg.open.app, fg.open.from, now]] : []).forEach(function (d) {
+		if (d[0] === app) ms += Math.max(0, Math.min(d[2], now) - Math.max(d[1], since));
+	});
+	return Promise.resolve({returnValue: true, ms: ms, known: fg.since <= since});
 }
 
 // With "last input" set to TV Home and Home Auto Launch off (tools/tv-boot-settings), LG's home never shows at power-on, so nothing would
@@ -588,6 +626,7 @@ function watchPower() {
 		if (m && typeof m.state === 'string') {
 			var on = isOn(m.state.replace(/\s+/g, ''));
 			if (!on && (wasOn || liteUp)) closeLite(true);       // standby: nothing must be left up for the next power-on (also when this service was restarted while the screen was up)
+			if (!on && wasOn) fgStandby();                       // nobody watches anything in standby
 			if (!on && wasOn) rememberTvHome();
 			if (on && !wasOn) wakeLaunch();
 			wasOn = on;
@@ -750,6 +789,7 @@ var POST = {
 	'/screen': function (p) { return setScreen(p.on === true); },
 	'/trakt': traktCall,
 	'/catalog': catalog,
+	'/foreground': fgTime,
 	// LG's own home, on request: the foreground watcher would send straight back to TV Home, so it is told to leave it alone for a minute and a half
 	'/lghome': function () {
 		lgHomeUntil = Date.now() + 90000;

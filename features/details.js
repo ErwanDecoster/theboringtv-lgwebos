@@ -154,6 +154,7 @@
 
   // ---------- render ----------
   function btn(label, fn) { var b = TV.el('span', 'dbtn f', label); b.onok = fn; return b; }
+  var PAGE_SHIFT = 430;   // how far a series' page moves up to show "More like this" (see .dtv in details.css)
   function render(it, d, failed) { // d = what is known of the TMDB details (A and/or B, see above), or null while loading
     var meta = it.meta, extra = '';
     if (d) {
@@ -172,7 +173,11 @@
       var reg = (d['watch/providers'] || {}).results || {}, here = reg[TV.C.REGION] || {}, seen = {};
       (here.flatrate || []).concat(here.ads || [], here.free || []).forEach(function (p) {
         var svc = TV.svcFor(p.provider_name);
-        if (svc && !seen[svc.name] && TV.S.services.indexOf(svc.name) >= 0) { seen[svc.name] = 1; btns.appendChild(btn('▶ Watch on ' + esc(svc.name), function () { TV.openItem(Object.assign({}, it, {svc: svc})); })); }
+        if (svc && !seen[svc.name] && TV.S.services.indexOf(svc.name) >= 0) {
+          seen[svc.name] = 1;
+          var w = btn(watchLabel(it, svc.name), function () { TV.openItem(Object.assign({}, it, {svc: svc})); });
+          w.svcName = svc.name; btns.appendChild(w);
+        }
       });
       if (!btns.children.length) {
         btns.appendChild(TV.el('span', 'dnone', 'Not on your services'));
@@ -196,7 +201,8 @@
         TV.rebuild(0, Math.max(0, all.indexOf(box.querySelector('.dbtns .dseen'))));
       });
       sn.classList.add('dseen');
-      var ni = TV.seen.has(it) ? null : btn(TV.seen.skipped(it) ? '✓ Not interested' : '✕ Not interested', function () {
+      // nor for one you are watching (it is in Continue watching): you chose it
+      var ni = TV.seen.has(it) || TV.isContinuing(it) ? null : btn(TV.seen.skipped(it) ? '✓ Not interested' : '✕ Not interested', function () {
         var on = !TV.seen.skipped(it); TV.seen.skip(it, on); ni.textContent = on ? '✓ Not interested' : '✕ Not interested';
         TV.toast(on ? 'We won’t suggest it again' : 'Suggestions allowed again');
       });
@@ -211,7 +217,38 @@
       btns.appendChild(sn); if (ni) btns.appendChild(ni);   // a title you saw is already out of the suggestions: "not interested" would add nothing
     }
     box.querySelector('.dextra').textContent = extra;
+    var sec = episodesOf(it);
+    page.classList.toggle('dtv', !!sec);
+    page.style.transform = '';
+    if (sec) page.appendChild(sec);
     if (d) fill(it, d);
+  }
+  // ---------- a series' episodes (features/episodes.js) ----------
+  // The section is made once per page and put back after each redraw, so the chosen season stays. When its content changes the navigation is read again:
+  // 'strip' (episodes drawn: focus stays where it is, and going down lands on the episode waiting), 'down' (a season chosen with OK: focus goes to its episodes).
+  function watchLabel(it, name) { var n = it.tmdb.type === 'tv' && TV.episodes ? TV.episodes.nextLabel(it) : ''; return '▶ Watch ' + (n ? n + ' on ' : 'on ') + name; }
+  function episodesOf(it) {
+    if (it.tmdb.type !== 'tv' || !TV.episodes) return null;
+    if (!it.epsBox) {
+      var first = true;
+      Object.defineProperty(it, 'epsBox', {value: TV.episodes.section(it, function (kind, at) {
+        if (!current(it)) return;
+        if (first && it.focusEps && kind === 'strip') kind = 'down';    // "Another episode" from the question: straight to the episodes
+        first = false;
+        [].forEach.call(box.querySelectorAll('.dbtns .dbtn'), function (b) { if (b.svcName) b.textContent = watchLabel(it, b.svcName); });
+        if (window.I18N) window.I18N.done(box.querySelector('.dbtns'));
+        var rows = navRows(), r = rows.indexOf(rows.filter(function (x) { return x[0] && x[0].classList.contains('ecard'); })[0]);
+        if (r < 0) return TV.rebuild();
+        if (kind === 'down') return TV.rebuild(r, at || 0);
+        var p = TV.pos(); TV.setColumn(r, at || 0); TV.rebuild(p.r, p.c);
+      }), configurable: true, writable: true});
+    }
+    return it.epsBox;
+  }
+  function navRows() {
+    var strip = page.querySelector('.dmore .strip'), sec = page.querySelector('.deps');
+    var rows = [[].slice.call(box.querySelectorAll('.dbtns .f'))].concat(sec && sec.rows ? sec.rows() : [], [strip ? [].slice.call(strip.children) : []]);
+    return rows.filter(function (r) { return r.length; });
   }
   // cast and "More like this": B, which arrives after the page is up (or with it, when already known)
   function fill(it, d) {
@@ -243,20 +280,22 @@
     }, function () { var c = current(it) && page.querySelector('.dcast'); if (c) c.remove(); });
   }
   function hide() {
-    stack.pop();
+    var gone = stack.pop();
+    if (gone && gone.epsBox) { gone.epsBox.done(); gone.epsBox = null; }   // made again if the page is opened again
     var prev = stack[stack.length - 1];
     if (prev) render(prev, known(prev)); else { box.hidden = true; page.innerHTML = ''; clearBg(); }
   }
 
   TV.addView('details', {
-    nav: function () {
-      var strip = box.querySelector('.strip');
-      return [[].slice.call(box.querySelectorAll('.dbtns .f')), strip ? [].slice.call(strip.children) : []];
-    },
+    nav: function () { var rows = navRows(); return rows.length ? rows : [[]]; },
     show: show,
     hide: hide,
     onFocus: function (e, pos) {
-      if (e.parentNode.classList.contains('strip')) e.parentNode.style.transform = 'translateX(' + -TV.stripShift(e) + 'px)';
+      var p = e.parentNode;
+      if (p.classList.contains('strip') || p.classList.contains('estrip')) p.style.transform = 'translateX(' + -TV.stripShift(e) + 'px)';
+      if (e.onfocused) e.onfocused();
+      // a series' page is taller than the screen (its episodes come before "More like this"): it moves up to show the row below
+      if (page.classList.contains('dtv')) page.style.transform = p.closest('.dmore') ? 'translateY(-' + PAGE_SHIFT + 'px)' : '';
     },
     back: function () {
       var o = stack.length === 1 && origin;

@@ -86,7 +86,11 @@
     '2. Copy its Client ID.': '2. Copiez son Client ID.', '3. Put it in keys.js as TRAKT_ID, then install the app again. The README has the details.': '3. Ajoutez-le dans keys.js sous TRAKT_ID, puis réinstallez l’application. Le README donne les détails.',
     'Trakt connected': 'Trakt connecté', 'Trakt is up to date': 'Trakt est à jour', 'Trakt: sync failed': 'Trakt : échec de la synchronisation', 'Trakt: will retry later': 'Trakt : nouvel essai plus tard',
     'The code expired': 'Le code a expiré', 'Refused on Trakt': 'Refusé sur Trakt', 'Syncing…': 'Synchronisation...', 'Disconnected': 'Déconnecté',
-    'Clé TMDB manquante : ajoutez-la dans keys.js': 'Clé TMDB manquante : ajoutez-la dans keys.js'
+    'Clé TMDB manquante : ajoutez-la dans keys.js': 'Clé TMDB manquante : ajoutez-la dans keys.js',
+    // episodes
+    'Start with': 'Commencer par', 'Up to date': 'À jour', 'All seen': 'Tout vu', 'Not aired yet': 'Pas encore diffusé', 'the app': 'l’application',
+    'Could not load the episodes': 'Impossible de charger les épisodes', 'What did you watch?': 'Qu’avez-vous regardé ?', 'You opened it a while ago': 'Vous l’avez ouvert il y a un moment',
+    'Another episode': 'Un autre épisode'
   };
 
   // Weather conditions have a dictionary of their own: "Clear" is a different word on the keyboard, "Snow" or "Rain" could be a title.
@@ -102,6 +106,17 @@
   }
   // sentences with a name, a number or a service inside
   var RULES = [
+    // episodes (before the general "✓ …" and "▶ Watch on …" below)
+    [/^Season (\d+)$/, function (m) { return 'Saison ' + m[1]; }],
+    [/^·  (\d+) \/ (\d+) seen$/, function (m) { return '·  ' + m[1] + ' / ' + m[2] + ' vus'; }],
+    [/^✓ (S\d+ E\d+) only$/, function (m) { return '✓ Seulement ' + m[1]; }],
+    [/^✓ (S\d+ E\d+(?: → (?:S\d+ )?E\d+)?)$/, function (m) { return '✓ ' + m[1]; }],
+    [/^▶ Watch (S\d+ E\d+) on (.+)$/, function (m) { return '▶ Regarder ' + m[1] + ' sur ' + m[2]; }],
+    [/^New episode  ·  (.+)$/, function (m) { return 'Nouvel épisode  ·  ' + m[1]; }],
+    [/^Seen: (.+)$/, function (m) { return 'Vu : ' + m[1]; }],
+    [/^Not seen: (.+)$/, function (m) { return 'Pas vu : ' + m[1]; }],
+    [/^Seen up to (.+)$/, function (m) { return 'Vu jusqu’à ' + m[1]; }],
+    [/^Watched for (.+) in (.+)$/, function (m) { return 'Regardé ' + m[1] + ' dans ' + (m[2] === 'the app' ? 'l’application' : m[2]); }],
     [/^(\d+) titles imported as seen$/, function (m) { return m[1] + ' titres importés comme vus'; }],
     [/^(\d+) new titles from Trakt$/, function (m) { return m[1] + ' nouveaux titres depuis Trakt'; }],
     [/^Account: (.+)$/, function (m) { return 'Compte : ' + m[1]; }],
@@ -173,7 +188,7 @@
   }
 
   // Titles and descriptions of films are content, not interface: never touched.
-  var SKIP = '.ttl, .dbody h1, .dsub, .pcard b, #wxpanel .wxcity';   // .pcard b: profile names, except on the "add a profile" card (see skipped)
+  var SKIP = '.ttl, .dbody h1, .dsub, .pcard b, #wxpanel .wxcity, .ename';   // .ename: episode titles   // .pcard b: profile names, except on the "add a profile" card (see skipped)
   function skipped(el) {
     if (!el.matches || !el.matches(SKIP)) return false;
     if (el.matches('.pcard b')) { var card = el.closest('.pcard'); return !(card && card.querySelector('.padd')); }

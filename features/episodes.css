@@ -1,0 +1,40 @@
+/* episodes feature - see README "Feature files" */
+/* A series' details page: its episodes sit under the buttons, "More like this" goes below the screen and the page moves up to show it (PAGE_SHIFT in details.js) */
+.dpage { transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.dpage.dtv .dmore { top: 1060px; }
+.deps { position: absolute; left: 72px; right: 0; top: 630px; }
+.ehead { font-size: 24px; font-weight: 500; margin-bottom: 14px; height: 30px; white-space: nowrap; }
+.ehead b { font-weight: 600; }
+.edim { color: #9aa0a6; font-weight: 400; }
+.etabs { white-space: nowrap; margin-bottom: 18px; height: 46px; }
+.etab { display: inline-block; padding: 8px 20px; margin-right: 10px; border-radius: 22px; font-size: 21px; color: #bdc1c6;
+  background: rgba(232,234,237,.08); transition: background .15s, color .15s; }
+.etab i { font-style: normal; color: #9aa0a6; margin-left: 6px; }
+.etab.on { color: #fff; background: rgba(232,234,237,.22); }
+.etab.focus { background: #e8eaed; color: #202124; }
+.etab.focus i { color: #5f6368; }
+.estrip { white-space: nowrap; transition: transform .25s cubic-bezier(.2,.8,.2,1); height: 236px; }
+.ecard { display: inline-block; vertical-align: top; width: 300px; margin-right: 20px; }
+.epic { position: relative; height: 169px; border-radius: 12px; overflow: hidden; background: #26292f; transition: transform .15s, box-shadow .15s; }
+.epic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ecard.focus .epic { transform: scale(1.05); box-shadow: 0 0 0 4px #e8eaed; }
+.ecard.seen .epic img { opacity: .55; }
+.ecard.soon .epic { opacity: .5; }
+.enum { position: absolute; left: 10px; bottom: 8px; font-size: 20px; font-weight: 600; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+.eck { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; line-height: 34px; text-align: center; border-radius: 50%;
+  background: #e8eaed; color: #202124; font-size: 20px; font-weight: 700; }
+.ename { margin-top: 10px; font-size: 20px; color: #e8eaed; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.einfo { margin-top: 2px; font-size: 18px; color: #9aa0a6; white-space: nowrap; height: 22px; }
+
+/* the question after an app: laid out like "Seen it?" */
+#epseen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 7; background: #0e1014; overflow: hidden; }
+#epseen[hidden] { display: none; }
+#epseen .dbg { position: absolute; top: 0; right: 0; width: 100%; height: 100%; object-fit: cover; }
+#epseen .dshade { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background:
+  linear-gradient(90deg, #0e1014 0%, rgba(14,16,20,.85) 35%, rgba(14,16,20,0) 70%),
+  linear-gradient(0deg, #0e1014 28%, rgba(14,16,20,.6) 45%, rgba(14,16,20,0) 65%); }
+#epseen .dbody { top: 280px; }
+.theme-tvos #epseen { background: #000; }
+.theme-tvos #epseen .dbody { left: 90px; }
+.theme-tvos .deps { left: 90px; top: 660px; }
+.theme-tvos .ehead { font-size: 26px; }

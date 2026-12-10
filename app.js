@@ -469,6 +469,13 @@
       if (!t) byKey[k] = x;
       else if ((x.at || 0) > (t.at || 0)) byKey[k] = Object.assign({}, t, {at: x.at});
     });
+    // A series followed episode by episode (features/episodes.js) knows better than both: its card names the next episode, it comes back when a new one airs
+    // (even marked finished), and it leaves the row once you are up to date with what has aired.
+    var E = window.TV && window.TV.episodes;
+    if (E) {
+      E.cards().forEach(function (c) { var k = skey(c), t = byKey[k]; byKey[k] = t ? Object.assign({}, t, {cap: c.cap, cont: true, at: Math.max(t.at || 0, c.at || 0)}) : c; });
+      Object.keys(byKey).forEach(function (k) { if (E.upToDate(k)) delete byKey[k]; });
+    }
     Object.keys(byKey).forEach(function (k) { if (!(dismissed[k] && (byKey[k].at || 0) <= dismissed[k])) out.push(byKey[k]); });
     out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
     return out.slice(0, 20);
@@ -1248,6 +1255,10 @@
         if (!ev.repeat && !holdTimer) holdTimer = setTimeout(function () { holdTimer = 0; holdFired = true; TV.itemDetails(cur.item); }, 550);
         return;
       }
+      if (cur.onhold) {          // anything with an onhold: OK on release, onhold if held (an episode: "seen up to here")
+        if (!ev.repeat && !holdTimer) holdTimer = setTimeout(function () { holdTimer = 0; holdFired = true; cur.onhold(); }, 550);
+        return;
+      }
       if (ev.repeat) return;     // holding OK must not press again and again (open, then launch)
       return activate(cur);
     }
@@ -1396,6 +1407,7 @@
     openView: openView, closeView: closeView,
     rebuild: function (r, c) { if (r != null) { pos.r = r; pos.c = c || 0; } buildNav(); },
     pos: function () { return pos; },
+    setColumn: function (r, c) { mem[r] = c; },   // where focus lands when it moves into row r from another row
     // fn() -> {title, items} | null, shown after Continue watching. The home screen is first drawn from the cache, before the features have registered
     // their rows, and is not rebuilt when the fresh data equals the cache: so a row that has something to show asks for one rebuild, once, whoever registers
     addRow: function (fn) {
@@ -1410,6 +1422,8 @@
     refreshAvatar: function () { $('avatar').classList.toggle('off', noAvatar()); buildNav(); },
     onOpened: null,                // set by watched.js: called with the title just opened from this screen
     isContinuing: isContinuing, dismissContinue: dismissContinue,
+    episodes: null,                // set by episodes.js: {cards(), upToDate(key)} for Continue watching
+    helper: helper,                // the helper service (rooted TV): helper(path, body?) -> its JSON answer
     seen: {has: isSeen, skipped: isSkipped, mark: setSeen, skip: setSkipped, list: function () { return seen; }, merge: mergeSynced, importCards: importSeen,
       onChange: function (fn) { seenListeners.push(fn); }},
     addTab: function (label, viewName) {

@@ -14,7 +14,8 @@
   // ---------- what was opened ----------
   TV.onOpened = function (it) {
     if (!it.tmdb || it.src === 'YouTube') return;
-    TV.store('pending', {title: it.title, img: it.img, bg: it.bg, blur: it.blur, src: it.src, sub: it.sub, meta: it.meta, tmdb: it.tmdb, at: Date.now()});
+    TV.store('pending', {title: it.title, img: it.img, bg: it.bg, blur: it.blur, src: it.src, sub: it.sub, meta: it.meta, tmdb: it.tmdb, at: Date.now(),
+      app: it.svc && it.svc.app, svcName: it.svc && it.svc.name});   // the app: how long it stayed in front tells whether, and how much, you watched
   };
 
   // ---------- the question ----------
@@ -37,7 +38,8 @@
     if (!bg) TV.blurredBg(it).then(function (k) { var im = box.querySelector('.dbg'); if (im && im.nodeName === 'IMG' && cur === it && !im.getAttribute('src')) { k.className = 'dbg'; im.parentNode.replaceChild(k, im); } }, function () { /* none */ });
     var b = box.querySelector('.dbtns');
     b.appendChild(btn('✓ Yes, I saw it', 'yes')); b.appendChild(btn('Not finished', 'part'));
-    b.appendChild(btn('✕ Not interested', 'no')); b.appendChild(btn('Ask me later', 'later'));
+    if (!TV.isContinuing(it)) b.appendChild(btn('✕ Not interested', 'no'));   // a title you opened sits in Continue watching: you chose it
+    b.appendChild(btn('Ask me later', 'later'));
     if (window.I18N) window.I18N.done(box);
   }
   TV.addView('seenit', {
@@ -47,14 +49,29 @@
     back: function () { answer('later'); }
   });
 
+  // The time the app stayed in front since the title was opened (the helper service follows it, even across the restart at standby), or null when it
+  // cannot say: no helper, no app, or it was not following yet. Known, it replaces "away for 15 min": under 10 min in the app you did not watch it.
+  var IN_APP_MS = 10 * 60e3, asking = false;
+  function timeInApp(p) {
+    if (!p.app || !TV.onTV) return Promise.resolve(null);
+    return TV.helper('/foreground', {app: p.app, since: p.at}).then(function (r) { return r && r.known ? r.ms : null; }, function () { return null; });
+  }
   function check() {
-    if (TV.S.askSeen === false || document.hidden || TV.view() !== 'home') return;
+    if (asking || TV.S.askSeen === false || document.hidden || TV.view() !== 'home') return;
     var p = TV.store('pending');
     if (!p || !p.tmdb) return;
     var away = Date.now() - p.at;
-    if (away > MAX_MS || TV.seen.has(p) || TV.seen.skipped(p)) return done();
-    if (away < MIN_MS) return;
-    TV.openView('seenit', p);
+    if (away > MAX_MS || (TV.seen.has(p) && p.tmdb.type !== 'tv') || TV.seen.skipped(p)) return done();
+    asking = true;
+    timeInApp(p).then(function (ms) {
+      if (TV.view() !== 'home' || document.hidden) return;
+      if (ms != null ? ms < IN_APP_MS : away < MIN_MS) { if (ms != null && away >= MIN_MS) done(); return; }   // known and too short: not watched, nothing to ask
+      // a series: which episodes (episodes.js); when it has nothing to ask (up to date, offline), the plain question
+      var series = p.tmdb.type === 'tv' && TV.episodes;
+      return (series ? TV.episodes.ask(Object.assign({}, p, {ms: ms, done: function (how) { if (how !== 'later') done(); }})) : Promise.resolve(false))
+        .catch(function () { return false; })
+        .then(function (shown) { if (!shown && !TV.seen.has(p)) TV.openView('seenit', p); else if (!shown) done(); });
+    }).then(function () { asking = false; }, function () { asking = false; });
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(check, 800); });
   setTimeout(check, 4000);                       // the page may have been restarted while you were away
