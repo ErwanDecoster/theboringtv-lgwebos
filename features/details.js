@@ -251,21 +251,34 @@
     }
     return it.epsBox;
   }
-  // a film of a saga: the films after it (features/sagas.js), a row above "More like this"; made once per page, filled when TMDB answers
+  // a film of a saga: the whole saga in release order (features/sagas.js), a row above "More like this"; made once per page, filled when TMDB answers.
+  // Each card says where it stands: seen, this film, or one to watch before it; going down to the row lands on the first to watch before, else on this film.
   function sagaRow(it) {
     if (it.tmdb.type !== 'movie' || !TV.sagas) return null;
     if (!it.sagaBox) {
-      var row = TV.el('section', 'dsaga', '<h3>Next in the saga</h3>'), strip = TV.el('div', 'strip');
+      var row = TV.el('section', 'dsaga', '<h3></h3>'), strip = TV.el('div', 'strip');
       row.appendChild(strip);
       Object.defineProperty(it, 'sagaBox', {value: row, configurable: true, writable: true});
-      TV.sagas.following(it.tmdb.id).then(function (list) {
-        if (!list.length) return;
-        list.forEach(function (x) { strip.appendChild(TV.card(Object.assign(x, {src: 'Next in the saga'}))); });
+      TV.sagas.saga(it.tmdb.id).then(function (g) {
+        if (!g) return;
+        row.querySelector('h3').textContent = 'The whole saga  ·  ' + g.name;
+        var first = -1;
+        g.films.forEach(function (x, i) {
+          var cap = i === g.at ? 'This film' : TV.seen.has(x) ? '✓ Seen' : i < g.at ? 'Watch before' : '';
+          if (cap === 'Watch before' && first < 0) first = i;
+          var c = TV.card(Object.assign(x, {src: 'The whole saga  ·  ' + g.name}, cap ? {cap: cap} : {}));
+          if (i === g.at) c.classList.add('here');
+          strip.appendChild(c);
+        });
+        row.land = first >= 0 ? first : Math.max(0, g.at);
         row.full = true;
         if (!current(it)) return;
         if (window.I18N) window.I18N.done(row);
         page.classList.add('dtall');
-        var p = TV.pos(); TV.rebuild(p.r, p.c);
+        var p = TV.pos(), rows = navRows(), r = -1;
+        rows.forEach(function (x, i) { if (x[0] && x[0].parentNode === strip) r = i; });
+        if (r >= 0) TV.setColumn(r, row.land);
+        TV.rebuild(p.r, p.c);
       }, function () { /* no row */ });
     }
     return it.sagaBox;

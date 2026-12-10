@@ -90,7 +90,7 @@
     // episodes
     'Start with': 'Commencer par', 'Up to date': 'À jour', 'All seen': 'Tout vu', 'Not aired yet': 'Pas encore diffusé', 'the app': 'l’application',
     'Could not load the episodes': 'Impossible de charger les épisodes', 'What did you watch?': 'Qu’avez-vous regardé ?', 'You opened it a while ago': 'Vous l’avez ouvert il y a un moment',
-    'Another episode': 'Un autre épisode', 'Next in the saga': 'Suite de la saga'
+    'Another episode': 'Un autre épisode', 'Next in the saga': 'Suite de la saga', 'This film': 'Ce film', 'Watch before': 'À voir avant'
   };
 
   // Weather conditions have a dictionary of their own: "Clear" is a different word on the keyboard, "Snow" or "Rain" could be a title.
@@ -112,6 +112,7 @@
     [/^✓ (S\d+ E\d+) only$/, function (m) { return '✓ Seulement ' + m[1]; }],
     [/^✓ (S\d+ E\d+(?: → (?:S\d+ )?E\d+)?)$/, function (m) { return '✓ ' + m[1]; }],
     [/^▶ Watch (S\d+ E\d+) on (.+)$/, function (m) { return '▶ Regarder ' + m[1] + ' sur ' + m[2]; }],
+    [/^The whole saga  ·  (.+)$/, function (m) { return 'La saga complète  ·  ' + m[1]; }],
     [/^Next in the saga  ·  (.+)$/, function (m) { return 'Suite de la saga  ·  ' + m[1]; }],
     [/^New episode  ·  (.+)$/, function (m) { return 'Nouvel épisode  ·  ' + m[1]; }],
     [/^Seen: (.+)$/, function (m) { return 'Vu : ' + m[1]; }],

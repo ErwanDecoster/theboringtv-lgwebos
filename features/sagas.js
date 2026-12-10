@@ -91,12 +91,11 @@
   }, 12000);
 
   TV.sagas = {
-    // the films after this one in its saga, in release order (at most 12): the "Next in the saga" row of a film's page. [] when it is in none
-    following: function (id) {
+    // the whole saga of a film, in release order: {name, films: [items], at: where this film is}, or null when it is in none (the row of a film's page)
+    saga: function (id) {
       return sagaOf(id).then(function (g) {
-        if (!g) return [];
-        var at = g.l.ids.indexOf(+id);
-        return at < 0 ? [] : g.l.ids.slice(at + 1, at + 13).map(function (x) { return TV.fromTmdb(g.l.m[x]); });
+        if (!g || g.l.ids.length < 2) return null;
+        return {name: g.l.name, at: g.l.ids.indexOf(+id), films: g.l.ids.map(function (x) { return TV.fromTmdb(g.l.m[x]); })};
       });
     },
     // dated by when the film before it was seen, so the row keeps its order of what you did last

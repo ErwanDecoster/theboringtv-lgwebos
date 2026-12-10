@@ -54,7 +54,7 @@ tested on a 55UR8040). Works with the arrow keys, OK and Back, the Magic Remote 
   history you download from a streaming service. Seen titles are never suggested again (see [Watch history](#watch-history-seen-trakt-import)).
 - **Series, episode by episode:** a series' page lists its seasons and episodes, its Watch buttons name the next one, the question after an app names the episodes you
   probably watched (from how long the app stayed in front), and Continue watching brings a series back when a new episode airs (see [Series, episode by episode](#series-episode-by-episode)).
-- **Next in the saga:** finish a film of a saga (the Marvel Cinematic Universe as a whole, or any TMDB collection) and the next one waits in Continue watching; a film's page shows the films after it.
+- **Next in the saga:** finish a film of a saga (the Marvel Cinematic Universe as a whole, or any TMDB collection) and the next one waits in Continue watching; a film's page shows the whole saga, with the films to watch before it.
 - **More deep links:** Disney+ (films), Canal+ and Apple TV open the title, with the ids of LG's own catalog (see [Deep links](#deep-links)).
 - **Sharp pictures, or none:** a picture that fills the screen must be at least 2560 px wide, otherwise the title only appears as a card (see [Pictures](#pictures-sharp-or-none)).
   The featured title goes straight to TMDB's full-size file, the details page fades from a blurred copy to the sharp picture, and it starts loading while you rest on a card.
@@ -383,7 +383,8 @@ what you opened and what is on your watchlist. For each, TMDB lists the titles p
 
 ### Next in the saga
 `features/sagas.js`. When you mark a film as seen, the first film after it in its saga that you have neither seen nor turned down goes to Continue watching ("Next in the saga · …"); one card per saga,
-replaced by the next one when you see it. A film's page has a **Next in the saga** row above "More like this" (the films after it, in order). The order is the **release order**:
+replaced by the next one when you see it. A film's page has a **The whole saga** row above "More like this": every film in order, each marked *Seen*, *This film* or *Watch before*
+(an earlier one you have not seen); going down to it lands on the first to watch before, else on this film. The order is the **release order**:
 - the **Marvel Cinematic Universe** as a whole: TMDB's keyword 180547, feature films only (`with_runtime.gte=60`, no documentaries, at least 10 votes: this leaves out the one-shots, the making-ofs and a podcast);
 - any other film: its **TMDB collection** (John Wick, Harry Potter…).
 
@@ -578,7 +579,7 @@ Each feature lives in `features/<name>.js` + `features/<name>.css` and only talk
 | `TV.prefetchDetails(item)` | Fetch a title's details and its decoded picture ahead (what the details page uses when a card rests). |
 | `TV.helper(path, body?)` | Call the helper service (rooted TV): GET without a body, POST with one; resolves with its JSON. |
 | `TV.episodes` | Set by `episodes.js`: `cards()` and `upToDate(key)` (used by Continue watching), `section(it, changed)` (the episodes part of a series' page), `nextLabel(it)`, `complete(it)`, `ask(pending)` (the question after an app), `importTrakt(id, seasons, at)`, `onChange(fn(id, [[s, e]], on))`, `fromTrakt(id)` (set by `trakt.js`). |
-| `TV.sagas` | Set by `sagas.js`: `cards()` (Continue watching), `following(id)` (the films after a film in its saga). |
+| `TV.sagas` | Set by `sagas.js`: `cards()` (Continue watching), `saga(id)` (a film's whole saga: `{name, films, at}`). |
 | `TV.setColumn(r, c)` | Where focus lands when it moves into row `r` from another row. |
 | Element properties | `onok` (OK), `onhold` (OK held 550 ms; OK alone on release), `onfocused` (called by the details page when it gets the focus). |
 | `TV.heroItems()`, `TV.view()`, `TV.idleSince()`, `TV.setBg(url)`, `TV.S`, `TV.C`, `TV.LANGS`, `TV.IMG` | State. |
