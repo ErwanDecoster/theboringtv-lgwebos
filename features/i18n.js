@@ -129,6 +129,7 @@
     [/^Trakt error (\d+)$/, function (m) { return 'Erreur Trakt ' + m[1]; }],
     [/^Up next(?:  ·  (.+))?$/, function (m) { return 'Épisode suivant' + (m[1] ? '  ·  ' + m[1] : ''); }],
     [/^Resume  ·  (.+)$/, function (m) { return 'Reprendre  ·  ' + m[1].replace(/^(\d+)%$/, '$1 %'); }],
+    [/^Open the search in (.+): the title types itself$/, function (m) { return 'Ouvrez la recherche de ' + m[1] + ' : le titre s’écrira tout seul'; }],
     [/^Open in (.+)$/, function (m) { return 'Ouvrir dans ' + m[1]; }],
     [/^✓ (.+)$/, function (m) { return '✓ ' + (DICT[m[1]] || m[1]); }],   // the tick in front of a selected chip
     [/^Popular on (.+)$/, function (m) { return 'Populaire sur ' + m[1]; }],

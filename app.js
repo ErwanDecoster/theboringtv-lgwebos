@@ -564,7 +564,18 @@
     var timeout = new Promise(function (ok) { setTimeout(function () { ok(null); }, d.wait || 2500); });
     return Promise.race([lookup, timeout]).catch(function () { return null; });
   }
+  // Apps with no deep link but the TV's own keyboard (Crunchyroll): the helper types the title into their search, the first time a text field opens there.
+  // The English title: those apps list most series by it (an anime's French title on TMDB is often not theirs).
+  var PRETYPE_APPS = ['com.crunchyroll.webapp'];
+  function pretype(it, svc) {
+    if (!onTV || PRETYPE_APPS.indexOf(svc.app) < 0 || !it.tmdb) return;
+    get('https://api.themoviedb.org/3/' + it.tmdb.type + '/' + it.tmdb.id + '?api_key=' + C.TMDB_KEY + '&language=en-US')
+      .then(function (d) { return d.name || d.title || it.title; }, function () { return it.title; })
+      .then(function (text) { return helper('/pretype', {app: svc.app, text: text}); })
+      .catch(function () { /* no helper: nothing typed */ });   // no message: TV Home is behind the app by then, and it showed on the way back
+  }
   function launchTitle(it, svc) {
+    pretype(it, svc);
     if (it.params) return launch(svc.app, it.params);
     deepParams(it, svc.app).then(function (params) { launch(svc.app, params || undefined); });
   }

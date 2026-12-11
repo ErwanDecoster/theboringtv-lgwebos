@@ -279,6 +279,7 @@ With the helper service running (rooted TV), the page gets what a normal app can
 which the page reaches over the TV's loopback (`127.0.0.1:45621`, host and origin checked):
 - **Your apps** shows every installed app with its real icon, not the list in `config.js`; **HDMI inputs** carry the name of what is plugged in (from `eim/getAllInputStatus`).
 - **Uninstall and LG Home** (Apps tab, see Features): `POST /uninstall {id}` and `POST /lghome`. The first only accepts apps the TV lists as removable and that are not in the helper's protected list (`KEEP_APPS`); the second launches LG's home and tells the foreground watcher to leave it alone for 90 s.
+- **Text typed into another app** (`POST /pretype {app, text}`): see Crunchyroll under [Deep links](#deep-links).
 - **LG's catalog** (`POST /catalog {query}`) for the deep links, and **time in front** (`POST /foreground {app, since}` → `{ms, known}`) for the question after an app: the periods each app was
   in front are written to `foreground.json` next to the service when the app in front changes (a period still open at start ended when the TV went to standby, i.e. at boot).
 - **Quick settings** gets picture mode, sound mode, brightness, a row of inputs and **Screen off**, which keeps audio playing; any remote key turns the screen back on.
@@ -532,6 +533,12 @@ What did not work: Disney+ **series** (`page=browse&id=entity-…`, the only lin
 episode links, so a Disney+ series opens the app. **Crunchyroll** has no deep link here: LG's catalog lists none of its titles (Frieren, One Piece, Solo Leveling…), its `appinfo.json` declares no
 deep-link parameters, its start page is encrypted, and JustWatch (which lists the webOS link of each service it knows: Prime Video, Apple TV, Pathé Home…) has none for it. Tried on the
 C4: the title's address `https://www.crunchyroll.com/watch/<id>` as `contentTarget`, then as `deeplink`, `deepLink`, `target`, `url`, `uri` (and its id as `contentId`): the app opens on its home each time. TF1+ was not tried.
+
+**Crunchyroll instead: the title is typed for you.** Crunchyroll uses the TV's own keyboard, which the TV's keyboard service (`com.webos.service.ime`) can type into. When TV Home opens a
+title in Crunchyroll (from its page or from Continue watching), it gives the helper the title in English (TMDB `language=en-US`: Crunchyroll lists most anime by it). The helper follows the text
+fields (`registerRemoteKeyboard`, the subscription LG's phone app uses) and, the first time one gets the focus in Crunchyroll, replaces what it holds with the title (`deleteCharacters`, then
+`insertText`: Crunchyroll keeps the last search there). Open Crunchyroll's search and the title is already there. Once only, only in that app (the one in front), never in a password field
+(`hiddenText`), forgotten after 3 minutes; nothing is validated for you. Other such apps go in `PRETYPE_APPS` in `app.js`.
 
 Ids are cached on the TV (`deepIds`, the key carries a version so a change of method asks again). If a lookup finds nothing or takes more than 2.5 s, the app just opens normally.
 

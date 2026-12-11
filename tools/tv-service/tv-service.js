@@ -439,6 +439,34 @@ function watchForeground () {
 	log('foreground: following the foreground app');
 }
 
+// ---------- text typed for you in another app ----------
+// Crunchyroll has no deep link but uses the TV's own keyboard: TV Home opens it and leaves the title here; the first text field that gets the focus in that app
+// (its search) receives it through the TV's keyboard service, replacing what the field held (Crunchyroll keeps the last search there). Once only, only in that app
+// (the one in front), never in a password field, and forgotten after 3 minutes. {app, text}
+var pretype = null;
+function pretypeSet (p) {
+	var app = String(p.app || ''), text = String(p.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 80);
+	if (!/^[\w.-]+$/.test(app) || !text) return Promise.resolve({returnValue: false, errorText: 'app and text needed'});
+	pretype = {app: app, text: text, until: Date.now() + 180000};
+	log('pretype: ' + app + ' will get "' + text + '"');
+	return Promise.resolve({returnValue: true});
+}
+function watchKeyboard () {
+	followLuna('luna://com.webos.service.ime/registerRemoteKeyboard', {subscribe: true}, function (line) {
+		var m; try { m = JSON.parse(line); } catch (e) { return; }
+		var w = m && m.currentWidget, p = pretype;
+		if (!p || !w || !w.focus) return;
+		if (Date.now() > p.until) { pretype = null; return log('pretype: expired'); }
+		if (!fg.open || fg.open.app !== p.app || w.hiddenText) return;
+		pretype = null;
+		var held = +w.surroundingTextLength || 0;
+		(held ? luna('luna://com.webos.service.ime/deleteCharacters', {count: held}) : Promise.resolve())
+			.then(function () { return luna('luna://com.webos.service.ime/insertText', {text: p.text, replace: false}); })
+			.then(function (r) { log('pretype: typed in ' + p.app + (held ? ' (replaced ' + held + ' characters)' : '') + ' -> ' + r.returnValue + (r.errorText ? ' ' + r.errorText : '')); });
+	});
+	log('keyboard: following the text fields');
+}
+
 // ---------- time spent in each app ----------
 // TV Home asks how long a streaming app stayed in front after it opened a series from there, to guess how many episodes you watched. The periods each app was in front
 // are kept on the TV's flash (FG_FILE), written only when the app in front changes: the TV restarts at every standby, and the question comes after that.
@@ -790,6 +818,7 @@ var POST = {
 	'/trakt': traktCall,
 	'/catalog': catalog,
 	'/foreground': fgTime,
+	'/pretype': pretypeSet,
 	// LG's own home, on request: the foreground watcher would send straight back to TV Home, so it is told to leave it alone for a minute and a half
 	'/lghome': function () {
 		lgHomeUntil = Date.now() + 90000;
@@ -878,6 +907,7 @@ http.createServer(function (req, res) {
 	try { fs.writeFileSync('/tmp/launcher-service.pid', String(process.pid)); } catch (e) { /* ignore */ }
 	watchKeys();
 	watchForeground();
+	watchKeyboard();
 	watchPower();
 	configureColorKeys();
 	watchScreenSaver();
