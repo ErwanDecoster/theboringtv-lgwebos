@@ -376,17 +376,22 @@ function isUrl (u) { return typeof u === 'string' && /^https?:\/\//.test(u); }
 
 // A long-lived `luna-send -i` subscription, one message per line, started again 5 s after it ends (the service restarted, or luna-send could not start).
 function followLuna (uri, params, onLine) {
-	var buf = '', restarted = false;
-	function again () { if (!restarted) { restarted = true; setTimeout(function () { followLuna(uri, params, onLine); }, 5000); } }
-	var child = cp.spawn('luna-send', ['-i', uri, JSON.stringify(params)], {stdio: ['ignore', 'pipe', 'ignore']});
-	child.stdout.on('data', function (d) {
-		buf += d;
-		var end;
-		while ((end = buf.indexOf('\n')) !== -1) { var line = buf.slice(0, end); buf = buf.slice(end + 1); onLine(line); }
-		if (buf.length > 8192) buf = '';
-	});
-	child.on('exit', again);
-	child.on('error', again);
+	var h = {child: null, stopped: false, stop: function () { h.stopped = true; try { h.child.kill(); } catch (e) { /* gone already */ } }};
+	function start () {
+		var buf = '', restarted = false;
+		function again () { if (!restarted && !h.stopped) { restarted = true; setTimeout(start, 5000); } }
+		var child = h.child = cp.spawn('luna-send', ['-i', uri, JSON.stringify(params)], {stdio: ['ignore', 'pipe', 'ignore']});
+		child.stdout.on('data', function (d) {
+			buf += d;
+			var end;
+			while ((end = buf.indexOf('\n')) !== -1) { var line = buf.slice(0, end); buf = buf.slice(end + 1); onLine(line); }
+			if (buf.length > 8192) buf = '';
+		});
+		child.on('exit', again);
+		child.on('error', again);
+	}
+	start();
+	return h;
 }
 
 function configureColorKeys () {
@@ -448,13 +453,17 @@ function pretypeSet (p) {
 	var app = String(p.app || ''), text = String(p.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 80);
 	if (!/^[\w.-]+$/.test(app) || !text) return Promise.resolve({returnValue: false, errorText: 'app and text needed'});
 	pretype = {app: app, text: text, until: Date.now() + 180000};
+	watchKeyboard();   // fresh subscription for each title: the one from the start of the service may be silent
 	log('pretype: ' + app + ' will get "' + text + '"');
 	return Promise.resolve({returnValue: true});
 }
+var keyboardWatch = null;
 function watchKeyboard () {
-	followLuna('luna://com.webos.service.ime/registerRemoteKeyboard', {subscribe: true}, function (line) {
+	if (keyboardWatch) keyboardWatch.stop();   // a new subscription: the old one may have gone quiet (seen on Dec 17, 2026: nothing arrived for hours after the TV had been in standby)
+	keyboardWatch = followLuna('luna://com.webos.service.ime/registerRemoteKeyboard', {subscribe: true}, function (line) {
 		var m; try { m = JSON.parse(line); } catch (e) { return; }
 		var w = m && m.currentWidget, p = pretype;
+		if (p && Date.now() <= p.until) log('keyboard: ' + line.slice(0, 220) + ' | in front: ' + (fg.open ? fg.open.app : 'none'));   // what the TV says while a title waits to be typed
 		if (!p || !w || !w.focus) return;
 		if (Date.now() > p.until) { pretype = null; return log('pretype: expired'); }
 		if (!fg.open || fg.open.app !== p.app || w.hiddenText) return;
