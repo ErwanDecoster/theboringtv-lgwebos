@@ -1317,7 +1317,7 @@
   }
   // Only a real pointer movement moves the focus: when the keys slide the content under a pointer that is not moving, the browser
   // sends a hover too, and that must not take the focus back.
-  var mouseAt = {x: -1, y: -1};   // the same object for every event
+  var mouseAt = {x: -1, y: -1}, edgeAt = 0;   // the same object for every event
   document.addEventListener('mousemove', function (ev) {
     if (ev.screenX === mouseAt.x && ev.screenY === mouseAt.y) return;
     // the Magic Remote's pointer trembles in the hand: only a real move (a few pixels from where it last took the focus) counts, and not right after a key
@@ -1327,8 +1327,9 @@
     var p = locate(ev.target); idleSince = Date.now();
     // the pointer at the right (or left) edge of the row you are on: the row slides one card that way, like a press on right / left would
     if (p && p.r === pos.r && p.e.parentNode.classList.contains('strip') && view !== 'settings') {
-      var W = document.documentElement.clientWidth || 1920, side = ev.clientX > W - 170 ? 1 : ev.clientX < 170 ? -1 : 0, nx = side && nav[p.r][p.c + side];
-      if (nx) { pos.c = p.c + side; focus(); if (nx.item) bgFor(nx.item, document.body.classList.contains('scrolled')); return; }
+      var W = document.documentElement.clientWidth || 1920, side = ev.clientX > W - 120 ? 1 : ev.clientX < 120 ? -1 : 0, nx = side && nav[p.r][p.c + side];
+      if (side && Date.now() - edgeAt < 550) return;   // one card at a time, a pause between two: the row must not race
+      if (nx) { edgeAt = Date.now(); pos.c = p.c + side; focus(); if (nx.item) bgFor(nx.item, document.body.classList.contains('scrolled')); return; }
     }
     if (p && (p.r !== pos.r || p.c !== pos.c)) { pos.r = p.r; pos.c = p.c; focus(true); if (p.e.item) bgFor(p.e.item, document.body.classList.contains('scrolled')); }
   });
