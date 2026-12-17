@@ -276,10 +276,11 @@
         if (!current(it)) return;
         if (window.I18N) window.I18N.done(row);
         page.classList.add('dtall');
-        var p = TV.pos(), rows = navRows(), r = -1;
+        // the row appears while you may already be further down: the focus stays on its card (a row number would now point at another row: the start of the saga)
+        TV.keep(function () { page.classList.add('dtall'); });
+        var rows = navRows(), r = -1;
         rows.forEach(function (x, i) { if (x[0] && x[0].parentNode === strip) r = i; });
         if (r >= 0) TV.setColumn(r, row.land);
-        TV.rebuild(p.r, p.c);
         alignSaga(row);
       }, function () { /* no row */ });
     }
@@ -329,7 +330,7 @@
     // B only decorates: put in place without redrawing, keeping the focus where it is
     b.then(function (bd) {
       if (!current(it) || !page.querySelector('.dbtns .f')) return;   // before A the page is redrawn with B anyway
-      var p = TV.pos(); fill(it, bd); TV.rebuild(p.r, p.c);
+      TV.keep(function () { fill(it, bd); });
     }, function () { var c = current(it) && page.querySelector('.dcast'); if (c) c.remove(); });
   }
   function hide() {

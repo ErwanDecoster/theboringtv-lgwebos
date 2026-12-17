@@ -1157,9 +1157,16 @@
       tiles.forEach(function (t) { if (t.offsetTop !== rowTop) { rowTop = t.offsetTop; line = []; nav.push(line); } line.push(t); });
     }
     nav = nav.filter(function (r) { return r.length; });
+    if (remap) {   // rows were added or removed while you were moving (keep()): the focus and the remembered columns follow their elements, not their row numbers
+      var rm = remap, m = {}; remap = null;
+      rm.saved.forEach(function (x) { for (var r = 0; r < nav.length; r++) { var c = nav[r].indexOf(x); if (c >= 0) { m[r] = c; break; } } });
+      mem = m;
+      if (rm.focused) for (var r = 0; r < nav.length; r++) { var c = nav[r].indexOf(rm.focused); if (c >= 0) { pos.r = r; pos.c = c; break; } }
+    }
     pos.r = Math.min(pos.r, nav.length - 1);
     focus();
   }
+  var remap = null;
   // Only the row being moved gets its own GPU layer (a long row is ~14000 px wide: one layer per row costs a lot of memory on the TV).
   var hotStrip = null;
   function heat(strip) { if (hotStrip === strip) return; if (hotStrip) hotStrip.style.willChange = ''; hotStrip = strip; strip.style.willChange = 'transform'; }
@@ -1294,7 +1301,7 @@
     ev.preventDefault();
     if (Date.now() - wheelAt < 180) return;
     var dy = ev.deltaY, dx = ev.deltaX;
-    if (Math.abs(dy) < 4 && Math.abs(dx) < 4) return;
+    if (Math.abs(dy) < 4 && Math.abs(dx) < 24) return;   // a sideways wheel needs a real push: a slight drift must not walk along the row
     wheelAt = Date.now(); idleSince = wheelAt;
     if (Math.abs(dx) > Math.abs(dy)) { if (view === 'home' && pos.r === 1) stepHero(dx > 0 ? 1 : -1); else pos.c += dx > 0 ? 1 : -1; }
     else if (dy > 0 && pos.r < nav.length - 1) { pos.c = columnFor(pos.r + 1); pos.r++; }
@@ -1313,9 +1320,16 @@
   var mouseAt = {x: -1, y: -1};   // the same object for every event
   document.addEventListener('mousemove', function (ev) {
     if (ev.screenX === mouseAt.x && ev.screenY === mouseAt.y) return;
+    // the Magic Remote's pointer trembles in the hand: only a real move (a few pixels from where it last took the focus) counts, and not right after a key
+    if (Math.abs(ev.screenX - mouseAt.x) + Math.abs(ev.screenY - mouseAt.y) < 12 && mouseAt.x >= 0) return;
+    if (Date.now() - keyAt < 900) { mouseAt.x = ev.screenX; mouseAt.y = ev.screenY; return; }
     mouseAt.x = ev.screenX; mouseAt.y = ev.screenY;
-    if (Date.now() - keyAt < 400) return;
     var p = locate(ev.target); idleSince = Date.now();
+    // the pointer at the right (or left) edge of the row you are on: the row slides one card that way, like a press on right / left would
+    if (p && p.r === pos.r && p.e.parentNode.classList.contains('strip') && view !== 'settings') {
+      var W = document.documentElement.clientWidth || 1920, side = ev.clientX > W - 170 ? 1 : ev.clientX < 170 ? -1 : 0, nx = side && nav[p.r][p.c + side];
+      if (nx) { pos.c = p.c + side; focus(); if (nx.item) bgFor(nx.item, document.body.classList.contains('scrolled')); return; }
+    }
     if (p && (p.r !== pos.r || p.c !== pos.c)) { pos.r = p.r; pos.c = p.c; focus(true); if (p.e.item) bgFor(p.e.item, document.body.classList.contains('scrolled')); }
   });
   document.addEventListener('click', function (ev) {
@@ -1427,6 +1441,13 @@
     openView: openView, closeView: closeView,
     rebuild: function (r, c) { if (r != null) { pos.r = r; pos.c = c || 0; } buildNav(); },
     pos: function () { return pos; },
+    // change() adds or removes rows of the current page behind your back (an answer from the network): the focus stays on the card it was on
+    keep: function (change) {
+      var saved = [];
+      nav.forEach(function (row, i) { if (mem[i] != null && row[mem[i]]) saved.push(row[mem[i]]); });
+      remap = {focused: document.querySelector('.focus'), saved: saved};
+      change(); buildNav(); remap = null;
+    },
     setColumn: function (r, c) { mem[r] = c; },   // where focus lands when it moves into row r from another row
     // fn() -> {title, items} | null, shown after Continue watching. The home screen is first drawn from the cache, before the features have registered
     // their rows, and is not rebuilt when the fresh data equals the cache: so a row that has something to show asks for one rebuild, once, whoever registers
