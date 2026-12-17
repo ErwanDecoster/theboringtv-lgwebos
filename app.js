@@ -286,6 +286,7 @@
     skipped.forEach(function (x) { owned[keyOf(x)] = 1; });
     seen.slice(0, 4).concat(opened, saved).forEach(function (x) { if (x && x.tmdb) { owned[keyOf(x)] = 1; if (!got[keyOf(x)]) { got[keyOf(x)] = 1; seeds.push(x); } } });
     seen.forEach(function (x) { owned[keyOf(x)] = 1; });
+    var seenOnly = Object.assign({}, synced); seen.forEach(function (x) { seenOnly[keyOf(x)] = 1; }); skipped.forEach(function (x) { delete seenOnly[keyOf(x)]; });
     seeds = seeds.slice(0, 8);
     if (!seeds.length || !Object.keys(mine).length) return Promise.resolve([]);
     return pool(seeds, 4, function (sd) { return lazyTmdb(sd.tmdb.type + '/' + sd.tmdb.id + '/recommendations').then(function (r) { return r.results || []; }); }).then(function (lists) {
@@ -294,7 +295,7 @@
         var weight = (1 - si * 0.08) * (savedKeys[keyOf(seeds[si])] ? 1.4 : 1);
         (res || []).forEach(function (m, rank) {
           var type = m.media_type || (m.title ? 'movie' : 'tv'), k = type + ':' + m.id;
-          if (!m.backdrop_path || type === 'person' || owned[k]) return;
+          if (!m.backdrop_path || type === 'person' || (owned[k] && !(seenOnly[k] && !savedKeys[k] && renewed({tmdb: {type: type, id: m.id}})))) return;
           var gain = weight * (1 - rank / 25) * (0.6 + Math.min(m.vote_average || 0, 9) / 15);
           var c = cand[k] || (cand[k] = {m: m, type: type, score: 0, best: 0, why: ''});
           c.score += gain;
@@ -447,7 +448,7 @@
   function unwanted(row, skipKeys, seenKeys) {
     var strict = row.title === 'Picked for you' || /^New on /.test(row.title);
     if (!row.items) return row;
-    return Object.assign({}, row, {items: row.items.filter(function (it) { var k = it.tmdb && skey(it); return !it.tmdb || !(skipKeys[k] || (strict && seenKeys[k])); })});
+    return Object.assign({}, row, {items: row.items.filter(function (it) { var k = it.tmdb && skey(it); return !it.tmdb || !(skipKeys[k] || (strict && seenKeys[k] && !renewed(it))); })});
   }
   // "Continue watching": what Trakt says you are in the middle of (when connected), then the titles you opened from here that you did not finish
   var cont = store('continueTrakt') || [], dismissed = store('contDismissed') || {};
@@ -694,12 +695,32 @@
     };
     return t;
   }
-  // How far a horizontal strip slides so that the focused tile is in the middle of the screen. The strip starts at the left margin and
-  // stops sliding at both ends, so the first and last tiles do not leave an empty gap. Shared by every strip (rows, search, details).
-  function stripShift(e) {
-    var strip = e.parentNode, last = strip.lastElementChild, left = strip.parentNode.getBoundingClientRect().left, width = document.documentElement.clientWidth || 1920;
-    var center = e.offsetLeft + e.offsetWidth / 2, end = last.offsetLeft + last.offsetWidth;
-    return Math.max(0, Math.min(left + center - width / 2, left + end - (width - left)));
+  // ONE way to slide a horizontal row (home rows, the details page, its episodes, the pointer at the edge, the settings chips all use it).
+  // Where the focused card stops: the middle of the screen on the home screen, the left margin on a page of its own (a view: details), and the row never slides
+  // past its ends, so the first and last cards leave no empty gap.
+  function stripMax(strip) {
+    var last = strip.lastElementChild, left = strip.parentNode.getBoundingClientRect().left, width = document.documentElement.clientWidth || 1920;
+    if (!last) return 0;
+    var end = last.offsetLeft + last.offsetWidth;
+    return Math.max(0, views[view] ? end - (width - left - 72) : end + 2 * left - width);
+  }
+  function stripX(strip) { return -(parseFloat((strip.style.transform.match(/-?[\d.]+/) || [0])[0]) || 0); }   // how far it is slid now
+  function stripTarget(e) {   // how far the row must slide for e to be where the focus goes
+    var strip = e.parentNode, left = strip.parentNode.getBoundingClientRect().left, width = document.documentElement.clientWidth || 1920;
+    var x = views[view] ? e.offsetLeft : left + e.offsetLeft + e.offsetWidth / 2 - width / 2;
+    return Math.max(0, Math.min(x, stripMax(strip)));
+  }
+  function slideStrip(strip, x, instant) {
+    heat(strip);
+    if (instant) strip.style.transition = 'none';
+    strip.style.transform = 'translateX(' + -x + 'px)';
+    if (instant) { void strip.offsetWidth; strip.style.transition = ''; }
+  }
+  function revealCard(e, instant) { slideStrip(e.parentNode, stripTarget(e), instant); }   // the card e is where it goes
+  function nudgeStrip(strip, dir) {   // one card that way; false at the end
+    var kids = strip.children, step = kids.length > 1 ? kids[1].offsetLeft - kids[0].offsetLeft : 378, cur = stripX(strip), x = Math.max(0, Math.min(cur + dir * step, stripMax(strip)));
+    if (x === cur) return false;
+    slideStrip(strip, x); return true;
   }
   function focusEl(e) { for (var r = 0; r < nav.length; r++) { var c = nav[r].indexOf(e); if (c >= 0) { pos.r = r; pos.c = c; focus(); return; } } }
   // a small tick on the card of a title you saw: a film marked seen, a series whose aired episodes are all seen (episodes.js; Trakt's "seen" only means started)
@@ -708,9 +729,14 @@
     if (it.tmdb.type === 'movie') return isSeen(it);
     return !!(window.TV && window.TV.episodes && window.TV.episodes.complete(it));
   }
+  // the tag of a card: a new season (see episodes.js), else a new episode of a series in Continue watching (its caption says so)
+  function newTag(it) { return newSeasonOf(it) ? 'New season' : /^New episode/.test(it.cap || '') ? 'New episode' : ''; }
+  function newSeasonOf(it) { var E = window.TV && window.TV.episodes; return !!(E && E.newSeason && E.newSeason(it)); }
+  // a series you saw with an episode out since is a suggestion like any other (see features/episodes.js: renewed); its data is fetched in the background when not known
+  function renewed(it) { var E = window.TV && window.TV.episodes; if (!E || !it.tmdb || it.tmdb.type !== 'tv') return false; E.warm(it); return E.renewed(it); }
   function card(it) {
     var c = el('div', 'card f', '<div class="pic"><img src="' + it.img + '" alt="" loading="lazy" decoding="async">' +
-      (it.src === 'YouTube' ? '' : '<b class="ttl">' + esc(it.title) + '</b>') + (seenTick(it) ? '<span class="tick">✓</span>' : '') + '</div>' +
+      (it.src === 'YouTube' ? '' : '<b class="ttl">' + esc(it.title) + '</b>') + (seenTick(it) ? '<span class="tick">✓</span>' : '') + (newTag(it) ? '<span class="newtag">' + newTag(it) + '</span>' : '') + '</div>' +
       '<div class="cap">' + esc(it.cap ? it.cap : it.at ? (it.svc ? it.svc.name : it.src) + '  ·  opened ' + ago(it.at) : it.src === 'YouTube' ? it.title : ((it.svcs || it.why) ? it.src + '  ·  ' : '') + it.meta) + '</div>');
     c.item = it; c.onok = function () { TV.itemOk(it); };
     return c;
@@ -1184,9 +1210,8 @@
     var strip = e.parentNode;
     if (views[view]) { if (views[view].onFocus) views[view].onFocus(e, pos); return; }
     if (view === 'quick') return;
-    if (strip.classList.contains('strip') && view !== 'settings') heat(strip);
-    if (strip.classList.contains('strip') && view !== 'settings') strip.style.transform = 'translateX(' + -stripShift(e) + 'px)';
-    else if (strip.classList.contains('strip') && !strip.classList.contains('wrap')) strip.style.transform = 'translateX(' + -Math.max(0, e.offsetLeft - (pos.c ? 40 : 0)) + 'px)'; // chips of the settings sheet
+    if (strip.classList.contains('strip') && view !== 'settings') revealCard(e);
+    else if (strip.classList.contains('strip') && !strip.classList.contains('wrap')) slideStrip(strip, Math.max(0, e.offsetLeft - (pos.c ? 40 : 0))); // chips of the settings sheet
     var section = e.closest('.row, .srow');
     var dy = 0, max = Math.max(0, $(view).scrollHeight - 1080 + 40);   // stop at the last row
     if (view === 'home') {
@@ -1317,7 +1342,35 @@
   }
   // Only a real pointer movement moves the focus: when the keys slide the content under a pointer that is not moving, the browser
   // sends a hover too, and that must not take the focus back.
-  var mouseAt = {x: -1, y: -1}, edgeAt = 0;   // the same object for every event
+  var mouseAt = {x: -1, y: -1}, edge = null, edgeT = 0;   // mouseAt: the same object for every event
+  var ptr = {x: -1, y: -1};   // where the pointer is now, even when it is not moving (the timers below ask)
+  document.addEventListener('mousemove', function (ev) { ptr.x = ev.clientX; ptr.y = ev.clientY; });
+  // The bottom (and, once the page has gone down, the top) of the screen: the page goes down / up one row at a time, slower than the sides, after a short stay
+  // (a pointer only passing must do nothing). It never climbs into the top bar: the tabs stay easy to click.
+  var vert = {side: 0, d: 0, t: 0};
+  function vertStop() { clearTimeout(vert.d); clearInterval(vert.t); vert.d = vert.t = 0; vert.side = 0; }
+  function vertZone(y) { var H = document.documentElement.clientHeight || 1080; return y > H - 80 ? 1 : (y < 80 && document.body.classList.contains('scrolled')) ? -1 : 0; }
+  function vertStep() {
+    if (vertZone(ptr.y) !== vert.side || Date.now() - keyAt < 900 || view === 'settings' || view === 'quick') return vertStop();
+    var minR = view === 'home' ? 2 : view === 'apps' ? 1 : 0, r = pos.r + vert.side;
+    if (r < minR || r > nav.length - 1) return vertStop();
+    pos.c = columnFor(r); pos.r = r; focus();
+  }
+  function vertStart(side) {
+    if (vert.side === side) return;
+    vertStop(); vert.side = side;
+    vert.d = setTimeout(function () { vertStep(); vert.t = setInterval(vertStep, 700); }, 400);
+  }
+  function edgeStop() { if (edgeT) clearInterval(edgeT); edgeT = 0; edge = null; }
+  function edgeStep() {
+    if (!edge || Date.now() - keyAt < 900 || view === 'settings' || (edge.side > 0 ? ptr.x <= (document.documentElement.clientWidth || 1920) - 120 : ptr.x >= 120)) return edgeStop();
+    if (!nudgeStrip(edge.strip, edge.side)) return edgeStop();   // the end of the row
+    var x = edge.x, y = edge.y;
+    setTimeout(function () {   // the card now under the pointer takes the focus
+      var q = locate(document.elementFromPoint(x, y) || document.body);
+      if (q && q.r === pos.r && q.c !== pos.c) { pos.c = q.c; focus(true); }
+    }, 280);
+  }
   document.addEventListener('mousemove', function (ev) {
     if (ev.screenX === mouseAt.x && ev.screenY === mouseAt.y) return;
     // the Magic Remote's pointer trembles in the hand: only a real move (a few pixels from where it last took the focus) counts, and not right after a key
@@ -1325,12 +1378,19 @@
     if (Date.now() - keyAt < 900) { mouseAt.x = ev.screenX; mouseAt.y = ev.screenY; return; }
     mouseAt.x = ev.screenX; mouseAt.y = ev.screenY;
     var p = locate(ev.target); idleSince = Date.now();
-    // the pointer at the right (or left) edge of the row you are on: the row slides one card that way, like a press on right / left would
-    if (p && p.r === pos.r && p.e.parentNode.classList.contains('strip') && view !== 'settings') {
-      var W = document.documentElement.clientWidth || 1920, side = ev.clientX > W - 120 ? 1 : ev.clientX < 120 ? -1 : 0, nx = side && nav[p.r][pos.c + side];
-      if (side && Date.now() - edgeAt < 550) return;   // one card at a time, a pause between two: the row must not race
-      if (nx) { edgeAt = Date.now(); pos.c += side; focus(); if (nx.item) bgFor(nx.item, document.body.classList.contains('scrolled')); return; }
+    // the pointer at the right (or left) edge of the row you are on: the row slides by one card, again and again for as long as it stays there
+    // (a stationary pointer sends no event: a timer keeps going). Not to centre a card: the focus follows the pointer and is already near the edge
+    var W = document.documentElement.clientWidth || 1920, side = ev.clientX > W - 120 ? 1 : ev.clientX < 120 ? -1 : 0;
+    if (side && !p && edgeT) { edge.x = ev.clientX; edge.y = ev.clientY; return; }   // between two cards: it goes on
+    if (side && p && p.r === pos.r && (p.e.parentNode.classList.contains('strip') || p.e.parentNode.classList.contains('estrip')) && view !== 'settings') {
+      edge = {side: side, strip: p.e.parentNode, x: ev.clientX, y: ev.clientY};
+      if (!edgeT) { edgeStep(); edgeT = setInterval(edgeStep, 320); }
+      return;
     }
+    edgeStop();
+    var vs = view === 'settings' || view === 'quick' ? 0 : vertZone(ev.clientY);
+    if (vs) { vertStart(vs); return; }
+    vertStop();
     if (p && (p.r !== pos.r || p.c !== pos.c)) { pos.r = p.r; pos.c = p.c; focus(true); if (p.e.item) bgFor(p.e.item, document.body.classList.contains('scrolled')); }
   });
   document.addEventListener('click', function (ev) {
@@ -1434,7 +1494,7 @@
     openItem: openItem,            // default OK on a title: open its service
     itemOk: openItem,              // override to intercept OK on any title card / hero
     onAvatar: openQuick,           // override to change what the avatar does
-    card: card, esc: esc, el: el, toast: toast, setBg: setBg, setBlur: setBlur, stripShift: stripShift,
+    card: card, esc: esc, el: el, toast: toast, setBg: setBg, setBlur: setBlur, stripShift: stripTarget, reveal: revealCard,
     heroItems: function () { return heroItems; },
     view: function () { return view; },
     idleSince: function () { return idleSince; },
@@ -1466,7 +1526,7 @@
     isContinuing: isContinuing, dismissContinue: dismissContinue,
     episodes: null,                // set by episodes.js: {cards(), upToDate(key)} for Continue watching
     helper: helper,                // the helper service (rooted TV): helper(path, body?) -> its JSON answer
-    seen: {has: isSeen, skipped: isSkipped, mark: setSeen, skip: setSkipped, list: function () { return seen; }, merge: mergeSynced, importCards: importSeen,
+    seen: {at: function (x) { var k = skey(x), e = seen.filter(function (y) { return skey(y) === k; })[0]; return Math.max(+synced[k] || 0, (e && e.seenAt) || 0); }, has: isSeen, skipped: isSkipped, mark: setSeen, skip: setSkipped, list: function () { return seen; }, merge: mergeSynced, importCards: importSeen,
       onChange: function (fn) { seenListeners.push(fn); }},
     addTab: function (label, viewName) {
       var t = el('span', 'tab f', esc(label)); t.dataset.view = viewName;
@@ -1611,7 +1671,7 @@
       // for the slowest of the 15 or so requests
       if (!cached) Promise.all([pMine, pRated]).then(function (x) {
         var dup = {}, early = [];
-        (x[0] || []).concat(x[1] || []).forEach(function (it) { var k = keyOf(it); if (!dup[k] && !isSeen(it) && !isSkipped(it)) { dup[k] = 1; early.push(it); } });
+        (x[0] || []).concat(x[1] || []).forEach(function (it) { var k = keyOf(it); if (!dup[k] && (!isSeen(it) || renewed(it)) && !isSkipped(it)) { dup[k] = 1; early.push(it); } });
         if (!early.length || drawnEarly || cachedSig) return;
         refineBest(early.slice(0, 24), true).then(function () {
           if (drawnEarly || cachedSig) return;
@@ -1636,7 +1696,7 @@
       var mine = r[0] || [], rated = r[1] || [], popular = arrangeServiceRows(r[2] || []), fresh = r[3] ? arrangeServiceRows(r[3], 'New on your services') : [];
       // "Picked for you": your own suggestions first, completed by the best-rated titles on your services when there are few
       var taken = {}, picks = [];
-      mine.concat(rated).forEach(function (it) { var k = keyOf(it); if (!taken[k] && !isSeen(it) && !isSkipped(it)) { taken[k] = 1; picks.push(it); } });
+      mine.concat(rated).forEach(function (it) { var k = keyOf(it); if (!taken[k] && (!isSeen(it) || renewed(it)) && !isSkipped(it)) { taken[k] = 1; picks.push(it); } });
       // "New on your services" does not repeat what is picked for you; "Popular on your services" shows what is popular, wherever else it appears
       fresh = fresh.map(function (row) { return {title: row.title, svc: row.svc, items: row.items.filter(function (it) { return !taken[keyOf(it)]; })}; })
         .filter(function (row) { return row.items.length >= MIN_ROW_ITEMS; });

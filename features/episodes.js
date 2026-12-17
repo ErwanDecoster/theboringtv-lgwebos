@@ -172,13 +172,43 @@
       if (!sh) return;
       var p = progress(id, sh);
       if (!p.next || !p.seen) return;
-      var l = lastOut(sh), isNew = l && l[0] === p.next[0] && l[1] === p.next[1] && Date.parse(l[2]) > r.at - DAY;
+      // New: the last episode out came after you last saw anything of it (a day of margin: you saw it the day before it was dated, for the series ahead of Europe).
+      // Its date brings the card back to the front whatever the number of episodes waiting: with only the first, a second one coming out (a weekly series left
+      // alone for a few weeks) took the card away again as soon as your last viewing was more than 60 days old.
+      var l = lastOut(sh), isNew = !!l && Date.parse(l[2]) > r.at - DAY;
       var at = Math.max(r.at, isNew ? Date.parse(l[2]) || 0 : 0);
       if (Date.now() - at > RECENT_MS) return;
       out.push(Object.assign({}, sh.card, {src: r.src || '', tmdb: {type: 'tv', id: +id}, at: at, cont: true,
         cap: (isNew ? 'New episode' : 'Up next') + '  ·  ' + label(p.next[0], p.next[1])}));
     });
     return out;
+  }
+  // When you last saw anything of a series: what Trakt or this screen says (a series seen five years ago counts as well as one seen yesterday)
+  function seenAt(it) { var r = eps[String(it.tmdb.id)]; return Math.max(TV.seen.at(it), (r && r.at) || 0); }
+  // A season that began after you last saw the series, and not long ago: the "New season" tag of its card (any card of a title, whatever the row)
+  function newSeason(it) {
+    if (!it.tmdb || it.tmdb.type !== 'tv') return false;
+    var sh = known(String(it.tmdb.id)), at = seenAt(it);
+    if (!sh || !at || !sh.seasons.length) return false;
+    var last = sh.seasons[sh.seasons.length - 1], t = Date.parse(last[2]);
+    return last[0] >= 2 && !isNaN(t) && t > at - DAY && Date.now() - t < 120 * DAY;
+  }
+  // A series you saw (Trakt, or marked here) that has an episode out since, out in the last 90 days: it may be suggested again, whenever you saw it
+  function renewed(it) {
+    if (!it.tmdb || it.tmdb.type !== 'tv') return false;
+    var id = String(it.tmdb.id), sh = known(id), at = seenAt(it);
+    if (!sh || !at) return false;
+    var l = lastOut(sh), t = l ? Date.parse(l[2]) : NaN;
+    if (isNaN(t) || Date.now() - t > 90 * DAY || t <= at - DAY) return false;
+    if (eps[id]) return !!progress(id, sh).next;   // followed episode by episode: only when one really waits
+    return true;
+  }
+  // a series seen, not known here yet: its data fetched in the background (a few per session) so that a later draw of the home screen can tell
+  var warmed = {}, warmedN = 0;
+  function warm(it) {
+    var id = it.tmdb && String(it.tmdb.id);
+    if (!id || known(id) || warmed[id] || warmedN >= 40) return;
+    warmed[id] = 1; warmedN++; show(id).catch(function () { /* later */ });
   }
   function upToDate(key) {
     if (key.indexOf('tv:') !== 0) return false;
@@ -193,6 +223,19 @@
     (function next() { var id = ids.shift(); if (id) show(id).then(next, next); })();
     (function next() { var id = ids.shift(); if (id) show(id).then(next, next); })();
   }
+  // The home screen is first drawn from its cache, before this file is there: the row would then miss the new episodes until the data changed (every 12 h, at a refresh).
+  // So the row is drawn again once at start if it has something to say, then whenever what it says changes (a new day makes an episode "out" for the series ahead
+  // of Europe, a new one airs) - when you are not in the middle of moving about.
+  var shownSig = '';
+  function resync(force) {
+    var sig = cards().map(function (c) { return c.tmdb.id + c.cap; }).join();
+    if (sig === shownSig) return;
+    if (!force && (TV.view() !== 'home' || Date.now() - TV.idleSince() < 60000)) return;   // later: not under your fingers
+    shownSig = sig; TV.refresh();
+  }
+  setTimeout(function () { resync(true); }, 600);
+  setInterval(function () { resync(false); }, 5 * 60e3);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(function () { resync(false); }, 1500); });
   setTimeout(refreshAll, 8000);
   setInterval(refreshAll, 6 * 3600e3);
 
@@ -222,7 +265,7 @@
       });
     }
     function paintStrip(sh, list) {
-      var s = cur, focusAt = 0;
+      var s = cur, focusAt = 0, p = progress(id, sh);
       strip.innerHTML = '';
       strip.style.transform = '';
       list.forEach(function (ep, i) {
@@ -244,8 +287,8 @@
           mark(it, upTo(sh, s, ep.e).concat(out ? [] : [[s, ep.e]]), true);   // what TMDB says is not out yet but you saw (a date late for here) counts too
           TV.toast('Seen up to ' + label(s, ep.e));
         };
-        var p = progress(id, sh);
-        if (p.next && p.next[0] === s && p.next[1] === ep.e) focusAt = i;
+        if (p.next) { if (p.next[0] === s && p.next[1] === ep.e) focusAt = i; }
+        else if (out) focusAt = i;   // nothing waiting: going down lands on the last episode out (the last one seen), the end of the list
         strip.appendChild(c);
       });
       return focusAt;
@@ -270,7 +313,8 @@
       var sh = known(id); if (!sh) return;
       var p = progress(id, sh);
       paintHead(sh, p);
-      if (!cur) cur = p.next ? p.next[0] : p.upcoming ? p.upcoming[0] : (lastOut(sh) || [sh.seasons.length ? sh.seasons[0][0] : 1])[0];
+      // nothing waiting (all seen, or up to date): the last season you saw, not the first or one still to come
+      if (!cur) cur = p.next ? p.next[0] : (highest(id) || lastOut(sh) || p.upcoming || [sh.seasons.length ? sh.seasons[0][0] : 1])[0];
       paintTabs(sh, p);
       if (shown === id + ':' + cur) season(id, cur).then(function (list) { var at = paintStrip(sh, list); changed('strip', at); });
       else pick(cur, false);
@@ -343,7 +387,7 @@
 
   // ---------- for the other files ----------
   TV.episodes = {
-    cards: cards, upToDate: upToDate, section: section, nextLabel: nextLabel, ask: ask,
+    cards: cards, upToDate: upToDate, newSeason: newSeason, renewed: renewed, warm: warm, section: section, nextLabel: nextLabel, ask: ask,
     // every aired episode seen (what "Seen" means for a series), or null while the series is not known yet. TV.seen.has says more: Trakt counts a
     // series as watched from its first episode, which keeps it out of the suggestions but must not tick "Seen" on its page.
     complete: function (it) {

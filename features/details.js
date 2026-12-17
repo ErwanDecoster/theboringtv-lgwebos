@@ -286,18 +286,11 @@
     }
     return it.sagaBox;
   }
-  function leftShift(e) {
-    var strip = e.parentNode, last = strip.lastElementChild, end = last.offsetLeft + last.offsetWidth;
-    var room = (document.documentElement.clientWidth || 1920) - strip.parentNode.getBoundingClientRect().left - 72;
-    return Math.max(0, Math.min(e.offsetLeft, end - room));
-  }
   // the saga row is drawn already scrolled to the film the focus will land on, so going down to it does not slide it (no animation for this first placement)
   function alignSaga(row) {
     var strip = row.querySelector('.strip'), card = row.full && strip.children[row.land || 0];
     if (!card || !row.parentNode || strip.contains(document.querySelector('.focus'))) return;
-    strip.style.transition = 'none';
-    strip.style.transform = 'translateX(' + -leftShift(card) + 'px)';
-    void strip.offsetWidth; strip.style.transition = '';
+    TV.reveal(card, true);
   }
   function navRows() {
     var strip = page.querySelector('.dmore .strip'), sec = page.querySelector('.deps'), saga = page.querySelector('.dsaga .strip');
@@ -347,7 +340,7 @@
     onFocus: function (e, pos) {
       var p = e.parentNode;
       // the rows of this page put the focused card on the left margin (centred, the one before it was cut at the edge of the screen)
-      if (p.classList.contains('strip') || p.classList.contains('estrip')) p.style.transform = 'translateX(' + -leftShift(e) + 'px)';
+      if (p.classList.contains('strip') || p.classList.contains('estrip')) TV.reveal(e);
       if (e.onfocused) e.onfocused();
       // a series' page is taller than the screen (its episodes come before "More like this"): it moves up to show the row below
       // (its shade moves down as much, so it stays where it is on screen: see .dtall.down in details.css)
