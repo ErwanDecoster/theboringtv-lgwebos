@@ -321,6 +321,7 @@ function watchKeys () {
 }
 
 function onKeyDown (code) {
+	reportActivity('key');
 	if (screenOff) { log('key pressed, screen on'); screenOn(); }
 	if (code === HOME_CODE) { log('home key pressed'); onHome(); } else onColorKey(code);
 	onAnyKey(code);
@@ -411,6 +412,19 @@ function onColorKey (code) {
 	colorLast[k] = now;
 	log('colour button ' + k + ' pressed');
 	postJson(colorCfg.keysWebhook || colorCfg.webhook, {event: 'key', key: k, name: colorCfg.name || 'tv', at: new Date().toISOString()}, 0);
+}
+
+// ---------- activity (a key in any app, the pointer in TV Home) ----------
+// With "activityWebhook" in events.json, a sign of life is sent to Home Assistant (at most one every 20 s): any key from the remote whichever app is in front, and
+// the pointer moving or clicking in TV Home (it asks through /activity). Home Assistant switches an idle TV off on that: it cannot see the remote by itself.
+var activityLast = 0;
+function reportActivity (why) {
+	var cfg = events(), url = cfg && cfg.activityWebhook;
+	if (!isUrl(url)) return;
+	var now = Date.now();
+	if (now - activityLast < 20000) return;
+	activityLast = now;
+	postJson(url, {event: 'activity', why: why, name: cfg.name || 'tv', at: new Date().toISOString()}, 0);
 }
 
 // ---------- Back to TV Home ----------
@@ -619,7 +633,7 @@ function makePowerHandler(emit) {
 }
 // </power-handler>
 
-function what(body) { return body.event === 'key' ? 'button ' + body.key : 'power event ' + body.event; }   // for the log
+function what(body) { return body.event === 'activity' ? 'activity' : body.event === 'key' ? 'button ' + body.key : 'power event ' + body.event; }   // for the log
 function postJson(urlString, body, tries) {
 	var u = urlLib.parse(urlString), data = JSON.stringify(body);
 	var req = (u.protocol === 'https:' ? https : http).request({
@@ -828,6 +842,7 @@ var POST = {
 	'/catalog': catalog,
 	'/foreground': fgTime,
 	'/pretype': pretypeSet,
+	'/activity': function () { reportActivity('pointer'); return Promise.resolve({returnValue: true}); },
 	// LG's own home, on request: the foreground watcher would send straight back to TV Home, so it is told to leave it alone for a minute and a half
 	'/lghome': function () {
 		lgHomeUntil = Date.now() + 90000;

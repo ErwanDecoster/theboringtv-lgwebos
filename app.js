@@ -1345,6 +1345,16 @@
   var mouseAt = {x: -1, y: -1}, edge = null, edgeT = 0;   // mouseAt: the same object for every event
   var ptr = {x: -1, y: -1};   // where the pointer is now, even when it is not moving (the timers below ask)
   document.addEventListener('mousemove', function (ev) { ptr.x = ev.clientX; ptr.y = ev.clientY; });
+  // Home Assistant switches an idle TV off and cannot see the pointer: the helper tells it (the remote's keys it reads itself). A move counts from 40 px away from the last
+  // sign (the pointer's own jitter must not look like someone there), a click or the wheel always; the helper sends at most one sign every 20 s.
+  var actPt = {x: -999, y: -999};
+  function sign() { helper('/activity', {}).catch(function () { /* no helper: nothing reported */ }); }
+  document.addEventListener('mousemove', function (ev) {
+    if (Math.abs(ev.clientX - actPt.x) + Math.abs(ev.clientY - actPt.y) < 40) return;
+    actPt.x = ev.clientX; actPt.y = ev.clientY; sign();
+  });
+  document.addEventListener('click', sign);
+  document.addEventListener('wheel', sign, {passive: true});
   // The bottom (and, once the page has gone down, the top) of the screen: the page goes down / up one row at a time, slower than the sides, after a short stay
   // (a pointer only passing must do nothing). It never climbs into the top bar: the tabs stay easy to click.
   var vert = {side: 0, d: 0, t: 0};
